@@ -1,0 +1,80 @@
+# Rudlyn Nexus — Scenario & Trigger Test Report (Go-Live Gate)
+
+**Platform:** workforce-operations-hub.replit.app
+**Purpose of this pass:** Not another visual/data pass — this one traces actual workflows end-to-end across roles: submit as one user, log in as the next user in the chain, confirm the record arrived with correct data, action it, confirm the result reaches everyone who should see it. This is the pass that decides whether the platform is safe to put in front of real clients.
+**Companion documents:** `rudlyn-nexus-QA-audit-FINAL.md` (19 numbered bugs from static/data-consistency testing) and `rudlyn-nexus-billing-model-correction.md` (billing logic direction). This report supersedes neither — it adds a new, more serious category of problem neither one caught.
+
+## Bottom line
+
+**Do not go live on the current build.** This pass found something more fundamental than the 19 bugs already logged: **user actions do not reliably save.** Approvals, new submissions, and read-state changes routinely show a success message, update the screen instantly, and then silently vanish the moment you navigate away and come back — sometimes even without logging out. This isn't consistent across the app either: some actions do save correctly. That inconsistency is the core problem developers need to chase down before any of the 19 previously-reported bugs are worth re-testing, because several of those may simply be additional symptoms of the same root cause.
+
+---
+
+## 1. CRITICAL — Actions do not reliably persist
+
+This was tested five separate ways, on three different roles, using the app's own "did it save" signals (toasts, counters, list contents). Three of the five reverted; two held.
+
+| # | Action tested | Role | Persists across in-app navigation? | Persists across full logout/login? |
+|---|---|---|---|---|
+| 1 | Approve Arjun Patra's leave request (LV-2026-0047) | Client (Sarah Mitchell) | **No — reverted to "Pending"** | No — reverted |
+| 2 | "Mark all read" on Notifications | Client (Sarah Mitchell) | **No — unread count reverted from 0 back to 3** | Not retested (already failed at the weaker test) |
+| 3 | Submit new reimbursement claim (REIMB-2026-0627, ₹999, with receipt attached) | Employee (Arjun Patra) | **No — claim vanished entirely; claim count reverted 5→4** | Not retested |
+| 4 | Approve payment request PAY-2026-0002 ($2,100) | Admin (Vikram Singh) | **Yes — held** | **Yes — held even after full sign-out and sign-in** |
+| 5 | Approve promotion request PR-2026-007 (Arjun Patra, L5→L6) | Admin (Vikram Singh) | **No — reverted to "Pending Review"** | Not retested |
+
+**Why this matters more than a normal bug:** every "it works!" finding from earlier testing passes (this one and the two before it) needs to be read with an asterisk now. A toast saying "Leave approved" or "Claim submitted" was treated as proof the feature works. It is not proof — as shown above, the same toast fires whether or not the action actually saves. Anything in the earlier reports that was verified only by "I clicked it and got a success toast," without a second check after navigating away, should be considered unconfirmed until re-tested against this finding.
+
+**What this rules in/out for engineering:** row 4 proves the app is capable of real persistence somewhere (it's not that the whole platform has zero backend). That means this is very likely a per-feature wiring problem — some mutations write to a persistent store, others only update local component state that resets on remount — rather than a single missing database connection. Engineering should audit every "Approve / Submit / Mark as read" action individually and confirm each one actually writes through to wherever row 4's action writes to, rather than assuming a single fix will cover all of them.
+
+**Exact repro for the clearest case (#3, easiest to demonstrate to engineering):**
+1. Log in as Employee (Arjun Patra) → Reimbursements → New Claim.
+2. Fill in Merchant "Test Vendor", Amount 999, any date, attach any receipt image, submit.
+3. Confirm toast "Claim submitted" and the new claim appears at the top of "My Claims" (count goes 4→5).
+4. Click any other sidebar item (e.g. Dashboard), then click back into Reimbursements.
+5. **Observed:** claim count is back to 4. The submitted claim is gone — not just its status, the entire record.
+
+## 2. Cross-role triggers: do they reach the right destination with the right data?
+
+Separate from persistence, this checks whether an action taken by one role is even visible to the next role in the chain, with the data intact.
+
+| Trigger | From → To | Reached destination? | Data matched? |
+|---|---|---|---|
+| Employee submits leave request | Employee → Client approval inbox | ✅ Yes | ✅ Exact match (dates, reason, handover name) |
+| Client approves leave | Client → Rudlyn HR queue | ❌ **No** — HR's Leave Management still showed "Awaiting Client / Not reached" after the client-side approval | — |
+| Client submits promotion request | Client → Admin HR Promotion Approvals | ✅ Yes (pre-existing record found already in queue, PR-2026-007) | ✅ Exact match (CTC figures, justification text, effective date) |
+| Employee raises Helpdesk ticket | Employee → Admin Helpdesk queue | ❌ **No** — ticket TKT-2026-0129 never appeared in Admin's Helpdesk Management; total ticket count stayed at 4 | — |
+| Finance submits payment request | Finance → Admin (Super Admin) approval queue | ✅ Yes (pre-existing record PAY-2026-0002 was correctly queued) | ✅ Exact match |
+| Admin approves payment request | Admin → Client's queue ("Sent to client") | ✅ Yes — KPI card updated correctly | ✅ |
+
+**Pattern:** triggers that were already sitting in the seed/demo data as "pending" reliably display correctly to the approving role (leave→client, promotion→admin, payment request→admin all matched). But **brand-new actions created during this test session — a fresh leave approval propagating to HR, and a fresh Helpdesk ticket — did not arrive at all.** Combined with §1, this points at the same root cause: whatever store the initial demo data was seeded into is not the same place new writes are going.
+
+## 3. Silent validation failures (new pattern this pass, same family as previously reported issue)
+
+**Promotion approval "Confirm & notify employee" button:** the approval note field ships with grey placeholder text that reads like a real, pre-filled message ("Congratulations Arjun — this promotion is fully supported..."). Clicking Confirm with the field genuinely empty (placeholder only, no real text entered) does **nothing** — no error, no toast, no state change. Only after actually typing real text into the field does the button work. A user glancing at the field would reasonably believe it already contains text and would not know why nothing happened.
+
+This is the same failure shape as the already-reported New Requisition form bug (required field left on placeholder → silent no-op, no inline error) — now confirmed on a second, unrelated form. Recommend a single form-validation review across the whole app rather than patching these one at a time, since it's evidently a repeated pattern, not a one-off.
+
+## 4. What is confirmed working end-to-end this pass
+
+- **Leave submission → Client approval inbox**: arrives correctly, exact data match, correct status badge.
+- **Client promotion request → Admin HR queue**: arrives correctly, full financial and narrative detail intact.
+- **Payment Request approval chain (Finance submit → Admin approve → Client "sent to pay")**: the one workflow in this test that persisted through both navigation and full logout — use this as the reference implementation when auditing the others.
+- **Reimbursement form's receipt requirement**: still correctly blocks submission with no receipt attached (confirmed again this pass).
+- **File upload**: a real receipt image was attached and accepted correctly by the Reimbursements form.
+
+## 5. What this means for the go-live decision
+
+The 19 bugs in the earlier QA report and the billing-model correction are both still valid and still need fixing — nothing here retracts them. But this pass found the platform's most basic promise — "when you click Approve, it's approved" — does not reliably hold. That has to be fixed and then the entire approval-chain surface (leave, timesheets, reimbursements, promotions, requisitions, payment requests, helpdesk tickets, document requests, travel requests) needs a fresh re-test pass, because right now nobody can trust a green checkmark or success toast anywhere in this app without manually refreshing to confirm it stuck.
+
+**Recommended order of work:**
+1. Fix persistence first. Pick the Payment Request approval flow as the known-good reference and align every other mutation to write through the same path.
+2. Fix the two confirmed cross-role delivery failures (client-approved leave not reaching HR; new Helpdesk tickets not reaching Admin) — these may resolve automatically once #1 is fixed, but verify explicitly.
+3. Fix the silent-validation pattern (Promotion notes field, New Requisition Client field) — add real inline errors instead of no-ops.
+4. Once #1–#3 are fixed, re-run every "works correctly" finding from all three prior audit passes using the navigate-away-and-back check described in §1, since none of that testing originally checked for this failure mode.
+5. Then return to the 19 previously-logged bugs and the billing-model fix.
+
+## 6. Testing coverage note
+
+**Traced end-to-end this pass:** Leave request (submit → client approve → HR stage), Reimbursement claim (submit with receipt → persistence check), Notifications read-state, Promotion request (client submit → admin approve → persistence check), Payment Request (finance submit → admin approve → client stage), Helpdesk ticket (submit → admin queue check).
+
+**Not traced end-to-end this pass (recommend before final go-live sign-off):** Timesheet submission/approval chain, Document Request and Travel Request delivery to Admin, Recruitment requisition → Recruiter pipeline → Client Talent Sourcing handoff, notification-bell click-through destinations, Forgot Password flow, quick-add (+) button behavior on each role. Given what was found above, assume any of these may share the same persistence problem until individually re-verified with the navigate-away-and-back method.

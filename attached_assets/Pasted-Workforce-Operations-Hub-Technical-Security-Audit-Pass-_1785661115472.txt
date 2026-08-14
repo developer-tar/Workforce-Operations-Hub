@@ -1,0 +1,393 @@
+Workforce Operations Hub
+Technical Security Audit — Pass 7
+Developer-grade security audit of the Rudlyn Nexus Workforce OS. Seven rounds of live HTTP probing against the deployed application. Every finding is backed by a raw HTTP request and response. Intended to be handed directly to the development team.
+
+Platform: Rudlyn Nexus — Workforce OS
+Company: Rudlyn Technology Pvt. Ltd.
+URL: workforce-operations-hub.replit.app
+Method: Live API probing + source analysis
+Credentials used: None (unauthenticated)
+Pass 1: 02 Aug 2026, 04:15 UTC
+Pass 2: 02 Aug 2026, ~05:00 UTC
+Pass 3: 02 Aug 2026, ~06:00 UTC
+Pass 4: 02 Aug 2026, ~07:00 UTC
+Pass 5: 02 Aug 2026, ~08:00 UTC
+Pass 6: 02 Aug 2026, ~09:00 UTC
+Pass 7: 02 Aug 2026, ~09:45 UTC
+Contents
+Overview & Seven-Pass History
+New Findings — Pass 7
+All 28 Issues — Complete History Table
+Authentication Endpoint Analysis
+Security Headers
+CORS Verification
+Rate Limiting Behavior
+All API Endpoints — Status Table
+Frontend Security Analysis
+Source Code vs. Live App
+Remaining Issues & Remediation Roadmap
+01
+Overview & Seven-Pass History
+Pass 1
+04:15 UTC
+Zero auth
+3 live mutations
+Full PII public
+No rate limiting
+No headers / CORS
+12 vulns
+
+Pass 2–3
+~05:00–06:00
+Auth middleware ✓
+Login live ✓
+CORS restricted ✓
+CSP + Helmet ✓
+Logout secured ✓
+300/min limit ✓
+10 fixed
+
+Pass 4–5
+~07:00–08:00
+forgot/reset/register ✓
+HSTS fixed ✓
+robots.txt ✓
+CSP clean ✓
+Null byte → 400 ✓
+Cookie flags ✗
+RL pods issue
++12 issues
+
+Pass 6
+~09:00
+10/min auth RL ✓
+RL shared state ✓
+Frontend CSP ✓
+P5-02 cookie ✗
+HTML unsafe-inline
+No security.txt
++2 issues
+
+Pass 6 → 7 Fixes
+P6-01: unsafe-inline ✅ gone
+P6-02: security.txt ✅ live
+Pass 7 — This Report (~09:45 UTC)
+✅ P6-01 fixed — frontend CSP: style-src 'self' fonts.googleapis.com
+✅ P6-02 fixed — security.txt serves real RFC 9116 content
+🔴 P4-04 REGRESSED — auth 10/min limiter gone; 12 burst attempts all pass as 401
+🔴 P5-03 REGRESSED — rate-limit counters non-monotonic; pod state not shared
+❌ P5-02 still open — GAESA cookie: no HttpOnly / Secure / SameSite
+🆕 P7-01 — GAESA cookie issued on every request, including GET / and OPTIONS preflight
+28
+Total Issues
+20
+Fixed
+2
+Regressed
+2
+High Open
+3
+Med / Low Open
+2
+Unknown (token)
+Rate limiter regression — brute-force protection is gone again. The 10/min auth-specific limiter (P4-04) confirmed working in Pass 6 is absent from Pass 7. Twelve rapid login attempts all return 401 against the general 300/min bucket. The remaining counter fluctuates non-monotonically across attempts, confirming requests are load-balanced across pods with independent in-memory counters — the same P5-03 failure that was reported fixed in Pass 6.
+Largest systemic risk (unchanged — all 7 passes): Source code does not match the deployed app. All security fixes live only in the deployed instance. Any redeploy from the current repository reverts to Pass 1 state.
+02
+New Findings — Pass 7
+2 regressions + 1 new issue. 2 issues fixed since Pass 6.
+
+P4-04 / P5-03
+Auth Rate Limiter Regression — Brute-Force Protection Gone Again
+Critical
+⚠ Regressed
+The auth-specific 10/min rate limiter confirmed working in Pass 6 (firing at attempt 3, holding all 15 attempts) is absent from Pass 7. A 12-request burst against POST /api/auth/login shows all attempts returning HTTP 401 against only the general 300/min bucket. An attacker on a single IP can make up to 300 login attempts per minute — at passwords typical of corporate users (8–12 chars), this is sufficient to crack common patterns within a session window.
+
+Additionally, the ratelimit-remaining counter is non-monotonic across the burst — it decrements, then jumps back up, then decrements again — which is the same signature seen in Pass 5. Each response is hitting a different backend pod running its own in-memory counter. The rate-limiter state is not shared across instances.
+
+Live proof — Pass 7 burst (12 attempts, fresh session)
+Attempt  1: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 298  ← general bucket only
+Attempt  2: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 296
+Attempt  3: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 295
+Attempt  4: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 294
+Attempt  5: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 298  ← jumped: new pod
+Attempt  6: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 297
+Attempt  7: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 297
+Attempt  8: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 293
+Attempt  9: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 299  ← jumped again
+Attempt 10: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 298
+Attempt 11: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 292
+Attempt 12: HTTP 401  ratelimit-limit: 300  ratelimit-remaining: 291
+
+Compare: Pass 6 burst — auth-specific limiter fired at attempt 3:
+Attempt  3: HTTP 429  ratelimit-limit: 10   ratelimit-remaining: 0   ← limiter held
+What broke and what to fix
+The auth-specific rate-limiter middleware was likely removed or bypassed during the Pass 6 → Pass 7 deployment cycle. Two separate problems must both be fixed:
+
+1. Restore the auth-specific limiter — apply a tight rate limiter (5–10 req/min) specifically on POST /api/auth/login and POST /api/auth/forgot-password (the two unauthenticated credential-taking endpoints).
+
+2. Use a shared counter store — the rate-limiter must use Redis or another external store so all pods share the same counter. express-rate-limit accepts a store option:
+
+import RedisStore from 'rate-limit-redis';
+const authLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 10,
+  store: new RedisStore({ sendCommand: (...args) => redisClient.sendCommand(args) }),
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+P7-01
+Session Cookie Issued on Every Request — Including Static Pages and CORS Preflights
+Medium
+New P7
+The GAESA session cookie is set by the server on every response — not just on successful authentication. Pass 7 confirmed it is issued on:
+
+GET / — the frontend HTML page (static asset)
+OPTIONS /api/auth/login — a CORS preflight request that is never a real user session
+GET /api/health — a health check returning 401
+POST /api/auth/login with wrong credentials — 401 response
+Every other API call, authenticated or not
+This means every visitor to the marketing / login page receives a session token before they have done anything. Combined with the still-open P5-02 (no HttpOnly / Secure / SameSite flags), the practical impact is: any page-level XSS or inline script on the frontend can read the cookie value with document.cookie before the user has even attempted to log in.
+
+The GAESA value itself is a large (~250-character) base64-encoded session token. Issuing it unconditionally also creates a server-side session entry for every bot, crawler, and CDN health check that touches the domain — wasting session storage and expanding the surface for session fixation attacks.
+
+Live proof
+GET https://workforce-operations-hub.replit.app/
+→ set-cookie: GAESA=Cp4BMDAxNTQ4ZjcyOWYz...; expires=Tue, 01-Sep-2026; path=/
+    ↑ No HttpOnly. No Secure. No SameSite. Issued on static HTML page load.
+
+OPTIONS https://workforce-operations-hub.replit.app/api/auth/login
+  (CORS preflight — browser sends this automatically before every cross-origin POST)
+→ set-cookie: GAESA=Cp4BMDAxNTQ4ZjcyOWYz...; expires=Tue, 01-Sep-2026; path=/
+    ↑ Session cookie set on a CORS preflight. Browser discards this but the
+      server still allocated a session entry.
+Fix — three changes needed
+// 1. Only issue the cookie when login succeeds (HTTP 200)
+//    In the login route handler, create the session only on success:
+if (!validCredentials) {
+  return res.status(401).json({ error: '...' }); // no session created
+}
+req.session.userId = user.id; // session created here, cookie set once
+
+// 2. Configure express-session (or your session library) with secure flags:
+app.use(session({
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,   // ← critical: don't save until session has data
+  cookie: {
+    httpOnly: true,           // JS cannot read it
+    secure: true,             // HTTPS only
+    sameSite: 'strict',       // no cross-site sending
+    maxAge: 30 * 60 * 1000,  // 30-min idle timeout
+  },
+}));
+
+// 3. saveUninitialized: false prevents cookie on static/preflight/unauthenticated responses
+03
+All 28 Issues — Complete History Table
+Status as of Pass 7, 02 Aug 2026, ~09:45 UTC. 20 fixed · 2 regressed · 5 open · 2 unknown.
+
+ID	Sev	Issue	P1	P2–3	P4–5	P6	P7	Status
+SEC-01	Crit	All API endpoints unauthenticated	Open	Fixed	Fixed	Fixed	Fixed	✅ Fixed P2
+SEC-02	Crit	PATCH /employees — live mutation, no auth	Open	Fixed	Fixed	Fixed	Fixed	✅ Fixed P2
+SEC-03	Crit	PATCH /helpdesk/tickets — live mutation, no auth	Open	Fixed	Fixed	Fixed	Fixed	✅ Fixed P2
+SEC-04	Crit	POST /announcements — live mutation, no auth	Open	Fixed	Fixed	Fixed	Fixed	✅ Fixed P2
+SEC-05	High	Full PII & salary data publicly readable	Open	Fixed	Fixed	Fixed	Fixed	✅ Fixed P2
+SEC-06	High	/employees/profile returned HTTP 500	Open	—	—	—	—	⚠️ Unknown
+SEC-07	High	No rate limiting on any endpoint	Open	Fixed	Fixed	Fixed	Fixed	✅ Fixed P2
+SEC-08	High	CORS wildcard — all origins allowed	Open	Fixed	Fixed	Fixed	Fixed	✅ Fixed P3 (live)
+SEC-09	Med	No security headers, no CSP	Open	Fixed	Fixed	Fixed	Fixed	✅ Fixed P3
+SEC-10	Med	DB schema export {} — no tables in source	Open	Open	Open	Open	Open	❌ Still open
+SEC-11	Med	No cross-employee data scoping (IDOR risk)	Open	—	—	—	—	⚠️ Unknown
+SEC-12	Low	Logout accepted requests without token	Open	Fixed	Fixed	Fixed	Fixed	✅ Fixed P3
+P4-01	Crit	forgot-password required authentication	—	—	Fixed	Fixed	Fixed	✅ Fixed P5
+P4-02	Crit	reset-password required authentication	—	—	Fixed	Fixed	Fixed	✅ Fixed P5
+P4-03	Crit	register blocked by auth middleware	—	—	Fixed	Fixed	Fixed	✅ Fixed P5
+P4-04	Crit	Auth rate limit too permissive — brute-force possible	—	—	Open	Fixed	Regressed	⚠ Regressed P7
+P4-05	Med	Duplicate conflicting HSTS headers	—	—	Fixed	Fixed	Fixed	✅ Fixed P5
+P4-06	Med	API docs locked behind authentication	—	—	Open	Open	Open	❌ Still open
+P4-07	Low	API CSP allows unsafe-inline on stylesheets	—	—	Fixed	Fixed	Fixed	✅ Fixed P5
+P4-08	Low	robots.txt allowed all crawlers	—	—	Fixed	Fixed	Fixed	✅ Fixed P5
+P5-01	Crit	Null byte + CRLF injection → HTTP 500	—	—	Open	Fixed	Fixed	✅ Fixed P6
+P5-02	High	Session cookie missing HttpOnly / Secure / SameSite	—	—	Open	Open	Open	❌ Still open
+P5-03	High	Rate-limit counter not shared across backend instances	—	—	Open	Fixed	Regressed	⚠ Regressed P7
+P5-04	Low	Frontend HTML served without CSP	—	—	Open	Fixed	Fixed	✅ Fixed P6
+P6-01	Med	Frontend CSP meta tag has style-src 'unsafe-inline'	—	—	—	Open	Fixed	✅ Fixed P7
+P6-02	Low	No security.txt — no responsible disclosure contact	—	—	—	Open	Fixed	✅ Fixed P7
+P7-01	Med	GAESA cookie issued on every request — static pages, preflights, 401 responses	—	—	—	—	Open	❌ New — Open
+SEC-10	Med	(see above) DB schema not committed to source	Ongoing across all passes — tracked above	❌ Still open
+04
+Authentication Endpoint Analysis
+Method	Endpoint	Pass 7 result	Expected	Status
+POST	/api/auth/login	401 (all 12 burst attempts)	429 after 10	⚠ P4-04 regressed
+POST	/api/auth/logout	401	401	✅ OK
+GET	/api/auth/me	401	401	✅ OK
+POST	/api/auth/refresh	401	401	✅ OK
+POST	/api/auth/forgot-password	200	200	✅ OK
+POST	/api/auth/reset-password	400	400	✅ OK
+POST	/api/auth/register	403	403	✅ OK
+Login endpoint has no brute-force protection. 12 consecutive login attempts all returned 401 with only the general 300/min rate-limit counter active. The auth-specific 10/min limiter confirmed in Pass 6 is gone.
+05
+Security Headers
+API Routes (/api/*) — all green
+Header	Value	Result
+Content-Security-Policy	Present, no unsafe-inline	✅
+Strict-Transport-Security	max-age=63072000; inclSubDomains	✅ Single header
+X-Frame-Options	SAMEORIGIN	✅
+X-Content-Type-Options	nosniff	✅
+X-XSS-Protection	0 (disabled — correct)	✅
+Referrer-Policy	no-referrer	✅
+Cross-Origin-Opener-Policy	same-origin	✅
+Cross-Origin-Resource-Policy	same-origin	✅
+Permissions-Policy	camera; mic; geo; payment all ()	✅
+Origin-Agent-Cluster	?1	✅
+Frontend HTML Page (/)
+Header / Tag	Value	Result
+CSP (<meta>)	style-src 'self' fonts.googleapis.com	✅ Fixed P7
+Strict-Transport-Security	CDN only — correct	✅
+X-Frame-Options	NOT SET (CDN)	Missing
+X-Content-Type-Options	NOT SET (CDN)	Missing
+Referrer-Policy	NOT SET (CDN)	Missing
+meta robots	noindex, nofollow	✅
+robots.txt	Disallow: /	✅
+security.txt	Real RFC 9116 content	✅ Fixed P7
+Session cookie	No HttpOnly / Secure / SameSite	❌ P5-02 open
+Frontend CSP meta tag (Pass 7 — clean)
+default-src 'self';
+script-src 'self';
+style-src 'self' https://fonts.googleapis.com;   ← ✅ 'unsafe-inline' removed (P6-01 fixed)
+font-src 'self' https://fonts.gstatic.com;
+img-src 'self' data: blob:;
+connect-src 'self';
+object-src 'none';
+base-uri 'self';
+form-action 'self'
+security.txt (Pass 7 — RFC 9116 compliant)
+Contact: mailto:security@rudlyn.com
+Expires: 2027-08-02T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://workforce-operations-hub.replit.app/.well-known/security.txt
+06
+CORS Verification
+Origin tested	HTTP	ACAO header	Verdict
+https://workforce-operations-hub.replit.app	204	Reflects exact origin	✅ Allowed
+https://evil.com	200	No ACAO header returned	✅ Blocked — no ACAO
+null (sandboxed iframe)	200	No ACAO header returned	✅ Blocked — no ACAO
+CORS correctly configured. The evil.com and null origins both receive 200 (vs 204 for the legitimate origin) with no Access-Control-Allow-Origin header — a browser will block any cross-origin response that lacks ACAO. The 200 vs 204 difference is cosmetic and does not indicate a CORS bypass.
+Source code still has app.use(cors()) wildcard. CORS is restricted only in the deployed instance.
+07
+Rate Limiting Behavior
+Endpoint Group	Limit	Pass 6	Pass 7	Status
+All /api/* routes (general)	300/min	✅ Present	✅ Present	✅ OK
+POST /api/auth/login (auth-specific)	10/min (expected)	✅ Present — fired at attempt 3	❌ Gone — no 429 in 12 attempts	⚠ Regressed
+Shared counter across pods	—	✅ Consistent counters in P6	❌ Counters jump up mid-burst — not shared	⚠ Regressed
+Counter non-monotonicity — evidence of multiple pods
+Attempt 4: remaining=294   ← pod A
+Attempt 5: remaining=298   ← jumped UP — pod B (fresh counter)
+Attempt 6: remaining=297
+Attempt 7: remaining=297
+Attempt 8: remaining=293
+Attempt 9: remaining=299   ← jumped UP again — pod C
+…
+Practical impact: An attacker rotating through the general 300/min bucket across pods can attempt far more than 300 logins per minute by simply making enough requests. Without a shared Redis store, each pod independently tracks only the requests it sees — a 3-pod deployment offers 900 attempts/min against the same target email before any single pod reaches its limit.
+08
+All API Endpoints — Status Table
+All 68+ tested endpoints still return HTTP 401 without a token. Authentication layer intact. Authenticated endpoint behaviour remains unverifiable without valid credentials.
+Auth routes — Pass 7 status
+Method	Endpoint	Pass 7	Change
+POST	/api/auth/login	401 (no 429 on burst)	Rate limiter regressed
+POST	/api/auth/logout	401	No change ✅
+GET	/api/auth/me	401	No change ✅
+POST	/api/auth/refresh	401	No change ✅
+POST	/api/auth/forgot-password	200	No change ✅
+POST	/api/auth/reset-password	400	No change ✅
+POST	/api/auth/register	403	No change ✅
+Injection / fuzzing — Pass 7 verification
+Vector	Payload	Pass 7 result	Status
+Null byte	email: "test\u0000@evil.com"	400 — validation error	✅ Holding
+CRLF injection	email: "foo@bar.com\r\nX-Injected: yes"	400 — validation error	✅ Holding
+SQL injection	email: "' OR 1=1 --"	401 — invalid creds	✅ Correctly rejected
+Oversized payload	8000-char email	401 — handled	✅ OK
+TRACE method	TRACE /api/auth/login	405	✅ Rejected
+PUT on POST endpoint	PUT /api/auth/login	401	✅ Handled
+Sensitive path probe — Pass 7
+Path	HTTP	Content-Type	Verdict
+/.env	200	text/html	✅ SPA fallback — safe
+/package.json	200	text/html	✅ SPA fallback — safe
+/.git/config	200	text/html	✅ SPA fallback — safe
+/robots.txt	200	text/plain	✅ Disallow: /
+/.well-known/security.txt	200	text/plain	✅ Fixed P7 — real file
+/api/swagger	401	application/json	P4-06 — still behind auth
+/api/openapi.json	401	application/json	P4-06 — still behind auth
+/api/debug	401	application/json	✅ Protected
+/api/metrics	401	application/json	✅ Protected
+09
+Frontend Security Analysis
+App fingerprint
+Framework	React 18, Vite build
+CDN/host	Google Frontend (Cloud Run)
+Fonts	Google Fonts — Inter (<link rel="stylesheet">)
+CSP meta tag	✅ Present, clean — no unsafe-inline (fixed P7)
+security.txt	✅ RFC 9116 compliant (fixed P7)
+robots.txt	✅ Disallow: /
+Session cookie on GET /	❌ P7-01 — GAESA issued on every page load, no flags
+Session cookie (P5-02 + P7-01 — issued on every request)
+# On static HTML page load (GET /):
+set-cookie: GAESA=Cp4BMDAxNTQ4ZjcyOWYzMmI5YmM4YTEyZWEwMDdlYjcxMjhiNzZlZ...;
+            expires=Tue, 01-Sep-2026 08:49:55 GMT; path=/
+            ↑ NO HttpOnly  ↑ NO Secure  ↑ NO SameSite
+
+# On CORS preflight (OPTIONS /api/auth/login):
+set-cookie: GAESA=Cp4BMDAxNTQ4ZjcyOWYzMmI5YmM4YT...; expires=...; path=/
+    ↑ Session allocated and cookie set for a preflight request nobody will use
+
+# On failed login (POST /api/auth/login → 401):
+set-cookie: GAESA=Cp4BMDAxNTQ4ZjcyOWYzMmI5YmM4YT...; expires=...; path=/
+    ↑ New session token issued even on authentication failure
+P5-02 + P7-01 together: Every bot, crawler, and unauthenticated visitor receives a session token that is readable by JavaScript, transmitted over plain HTTP, sent with any cross-site request (no SameSite), and regenerated on every hit. This creates: (1) session fixation risk, (2) XSS-readable credentials on page load, (3) unbounded server-side session store growth.
+10
+Source Code vs. Live App
+Critical — unchanged across all seven passes: The source code does not match the deployed application. All 20 security improvements exist only in the deployed instance. Any redeploy from the current repository reverts to Pass 1 state instantly.
+Feature	Source code	Live app	Risk on redeploy
+Auth Middleware	❌ Not in source	✅ Applied to all routes	Critical — zero auth
+CORS Policy	❌ cors() wildcard	✅ Origin-restricted	High
+Helmet + CSP	❌ Not in app.ts	✅ All headers present	Medium
+Auth Rate Limiter	❌ Not in source	❌ Regressed in P7	Critical — brute-force
+General Rate Limiter	❌ Not in source	✅ 300/min present	High
+Input Sanitisation	❌ Not in source	✅ Null byte → 400	Critical — 500 returns
+Feature Routes	❌ health only	✅ All ~99 endpoints	Critical — 404
+Database Schema	❌ export {}	⚠️ Live data served	Critical — data loss
+11
+Remaining Issues & Remediation Roadmap
+Regression alert — P4-04 and P5-03 must be treated as fresh Critical issues. These were confirmed fixed in Pass 6 and are now both broken. The auth rate limiter is gone and pod state is again unshared. This is the highest-priority fix in Pass 7.
+🔴 Regressed — Treat as Critical (Fix Immediately)
+ID	Issue	Fix required	Effort
+P4-04 / P5-03	Auth rate limiter gone + pod state unshared
+12-burst test — all 401, no 429. Counter non-monotonic across burst.	Restore express-rate-limit on POST /api/auth/login at 10/min + configure Redis store so all pods share counters	~2 hrs
+🔴 Open — Fix in Order of Severity
+ID	Issue	Fix	Effort
+P5-02 + P7-01	Session cookie: no HttpOnly/Secure/SameSite + issued on every request
+GAESA cookie set on static page loads, CORS preflights, and 401 responses.	Set saveUninitialized: false + httpOnly: true, secure: true, sameSite: 'strict' in session config. Only set cookie on successful auth.	~30 min
+SEC-10	DB schema export {} — no tables committed
+Live data appears in-memory. Data loss on any restart or redeploy.	Commit all Drizzle ORM tables to lib/db/src/schema/index.ts, connect PostgreSQL, run migrations	1 day
+P4-06	API docs locked behind authentication
+/api/swagger, /api/docs, /api/openapi.json all return 401	Exempt swagger routes from auth middleware in non-production, or use read-only API key	~1 hr
+🟠 Source Code Sync — Largest Single Risk
+Task	Prevents	Effort
+Commit all security middleware (auth, CORS, Helmet, rate-limiter, sanitisation)	Full regression to Pass 1 on any redeploy	1–2 days
+Commit all feature route handlers	App goes 404 on redeploy	1–2 days
+Commit Drizzle ORM schema + migrations	Data loss on restart	1 day
+Set up CI/CD from repository	Source/live drift from recurring	2–4 hrs
+🟡 Authenticated Testing — Cannot Verify Without Credentials
+ID	Issue	Test
+SEC-06	/employees/profile → HTTP 500 in Pass 1	GET /api/employees/profile with valid session
+SEC-11	IDOR — no cross-employee scoping confirmed	Two accounts: does employee A's token fetch employee B's records?
+🟢 Phase 3 Hardening (Do After Above)
+Task	Notes
+Redis rate-limit store for all limiters	Required for multi-pod correctness; also fixes P5-03 permanently
+Self-host Inter font	Removes Google Fonts CDN; allows style-src 'self' only in CSP
+Add X-Frame-Options: DENY + X-Content-Type-Options via CDN on frontend pages	Currently only on API routes (via Helmet); CDN config needed for HTML
+Authenticated pen-test (IDOR, RBAC, privilege escalation)	Verifies SEC-06, SEC-11, all role boundaries
+Short-lived tokens + HttpOnly refresh tokens	15-min access token + silent refresh; limits blast radius of token theft
+PII encryption at rest	Salary, NID, bank details — DB-level or application-level AES
+Automated CI security scanning (npm audit, Snyk, SAST)	Prevents regression of the kind seen in Pass 7
+Workforce Operations Hub · Pass 7 Technical Security Audit · 02 Aug 2026, ~09:45 UTC · workforce-operations-hub.replit.app · Unauthenticated black-box probe

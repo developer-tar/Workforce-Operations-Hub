@@ -1,0 +1,520 @@
+Workforce Operations Hub
+Technical Security Audit — Pass 4
+Developer-grade security audit of the Rudlyn Nexus Workforce OS. Four rounds of live HTTP probing against the deployed application. Every finding is backed by a raw HTTP request and response. Intended to be handed directly to the development team.
+
+Platform: Rudlyn Nexus — Workforce OS
+Company: Rudlyn Technology Pvt. Ltd.
+URL: workforce-operations-hub.replit.app
+Method: Live API probing + source analysis
+Credentials used: None (unauthenticated)
+Pass 1: 02 Aug 2026, 04:15 UTC
+Pass 2: 02 Aug 2026, ~05:00 UTC
+Pass 3: 02 Aug 2026, ~06:00 UTC
+Pass 4: 02 Aug 2026, ~07:00 UTC
+Contents
+Overview & Four-Pass History
+New Findings — Pass 4
+All 20 Issues — Complete History Table
+Authentication Endpoint Analysis
+Security Headers
+CORS Verification
+Rate Limiting Behavior
+All API Endpoints — Status Table
+Frontend Security Analysis
+Source Code vs. Live App
+Remediation Roadmap
+01
+Overview & Four-Pass History
+Pass 1
+02 Aug, 04:15 UTC
+Zero auth — all endpoints 200
+3 live mutations confirmed
+Full PII & salary public
+No rate limiting
+No security headers
+CORS wildcard
+Login → 404
+12 vulns · 0 fixed
+
+Pass 2
+02 Aug, ~05:00 UTC
+Global auth middleware added
+Login endpoint live
+Rate limit ~5/min on auth
+Helmet headers present
+CORS unconfirmed from probe
+CSP not yet set
+Logout needed no token
+7 fixed · 5 open
+
+Pass 3
+02 Aug, ~06:00 UTC
+CORS origin-restricted ✓
+Full CSP header ✓
+Logout requires auth ✓
+300 req/min API limit ✓
+Source still scaffold
+DB schema export {} in repo
+10 fixed · 2 open · 2 unknown
+
+Pass 4 — This Report
+02 Aug, ~07:00 UTC
+forgot-password blocked
+reset-password blocked
+register blocked
+Auth RL inconsistent
+Double HSTS header
+API docs behind auth
+unsafe-inline in CSP
+robots.txt allows all
++8 new issues
+
+20
+Total Issues
+10
+Fixed (P1–P3)
+3
+Critical Open
+3
+High Open
+4
+Med / Low Open
+2
+Unknown (need token)
+Biggest systemic risk: The source code does not match the live deployed app. All 10 security fixes from Passes 2–3 exist only in the deployed instance. A redeploy from the current repo reverts to Pass 1 state — zero auth, all PII public, all mutations open. Do not redeploy until the source is synced.
+02
+New Findings — Pass 4
+All 8 issues below were discovered in Pass 4. Each is confirmed with a live HTTP request and response.
+
+P4-01
+Password Recovery (forgot-password) Requires Authentication
+Critical
+New
+POST /api/auth/forgot-password returns HTTP 401 — "Authentication required". A user who forgot their password cannot authenticate first to reach this route. Password recovery is completely non-functional. The global auth middleware was applied to the entire /api/auth/* namespace, but only /api/auth/login was exempted.
+
+Live proof
+POST https://workforce-operations-hub.replit.app/api/auth/forgot-password
+Content-Type: application/json
+{"email": "admin@rudlyn.com"}
+
+→ HTTP/2 401
+{"error":"Authentication required"}
+Root cause
+Global auth middleware covers all /api/auth/* routes. forgot-password and reset-password were not added to the public-route allowlist when auth was introduced in Pass 2.
+
+Fix — add to public route allowlist in auth middleware
+const PUBLIC_ROUTES = [
+  { method: 'POST', path: '/api/auth/login' },
+  { method: 'POST', path: '/api/auth/forgot-password' },  // ADD
+  { method: 'POST', path: '/api/auth/reset-password' },   // ADD
+];
+Also set SMTP env vars (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, EMAIL_FROM) — without them the route will succeed but email delivery silently fails.
+
+P4-02
+Password Reset (reset-password) Requires Authentication
+Critical
+New
+POST /api/auth/reset-password also returns HTTP 401. This endpoint is called with a one-time token delivered via email — the user has no session at that point. The circular dependency makes the reset flow permanently unusable.
+
+Live proof
+POST /api/auth/reset-password
+{"token": "abc123", "password": "NewPass@1"}
+
+→ HTTP/2 401  {"error":"Authentication required"}
+Fix
+Exempt POST /api/auth/reset-password from auth middleware (same allowlist fix as P4-01). Validate the OTP token inside the route handler, not via session auth.
+
+P4-03
+User Registration Blocked by Auth Middleware
+Critical
+New
+POST /api/auth/register returns HTTP 401. If self-registration is intended, new users can never create an account. If it is intentionally invite-only, the response should be an explicit HTTP 403 with a clear message — not a generic auth-middleware 401, which looks like a bug rather than a design decision.
+
+Live proof
+POST /api/auth/register
+{"email":"new@rudlyn.com","password":"Test@1234","name":"Test User"}
+
+→ HTTP/2 401  {"error":"Authentication required"}
+Fix — choose one
+Option A — invite-only (likely correct for HR):
+
+router.post('/register', (req, res) => {
+  res.status(403).json({
+    error: "Self-registration is disabled. Contact your administrator."
+  });
+});
+Option B — self-registration allowed: Exempt from auth middleware and validate an invite token inside the route.
+
+P4-04
+Auth Rate Limiting Inconsistent — No Rate-Limit Headers on Login
+High
+New
+Problem 1 — inconsistent enforcement. The rate limit triggered at attempt 3 in one test run, then allowed 10 consecutive attempts in another from the same IP. An attacker who understands this can time requests to stay below the limit.
+
+Problem 2 — no rate-limit headers on auth endpoint. All other /api/* routes return standard ratelimit-limit, ratelimit-remaining, and ratelimit-reset headers. The login endpoint returns none of these, so clients cannot implement backoff and monitoring tools cannot observe pressure.
+
+Live proof
+# Run A — same IP, same email:
+Attempt 1: HTTP 401  {"error":"Invalid email or password."}
+Attempt 2: HTTP 401
+Attempt 3: HTTP 429  {"error":"Too many attempts..."}
+Attempt 5: HTTP 401  ← drops back (window inconsistency)
+
+# Run B — same IP, 10 different emails:
+Attempts 1–10: HTTP 401  (429 never triggered)
+
+# Standard API routes have these; /api/auth/login has NONE:
+ratelimit-limit: 300
+ratelimit-policy: 300;w=60
+ratelimit-remaining: 296
+ratelimit-reset: 47
+Fix
+const authLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  standardHeaders: true,   // ← emits ratelimit-* headers
+  legacyHeaders: false,
+  keyGenerator: (req) => req.ip,
+  message: { error: "Too many attempts. Please try again in a minute." },
+});
+router.post('/login', authLimiter, loginHandler);
+Also consider per-account lockout (lock a specific email after 5 failures regardless of source IP) to defend against distributed password spray.
+
+P4-05
+Duplicate Conflicting HSTS Headers
+Medium
+New
+Every API response returns two Strict-Transport-Security headers with different max-age values. Browsers use the first value. The conflict makes HSTS preloading impossible and is flagged as a misconfiguration by all security scanners.
+
+Live proof
+GET /api/employees
+
+strict-transport-security: max-age=63072000; includeSubDomains  ← Google CDN
+strict-transport-security: max-age=31536000; includeSubDomains  ← Helmet (app)
+Fix — disable HSTS in Helmet; let CDN own it
+app.use(helmet({ hsts: false }));
+P4-06
+API Documentation Locked Behind Authentication
+Medium
+New
+The routes /api/swagger, /api/docs, /api/openapi.json, and /api/openapi.yaml all exist (they return JSON auth errors, not 404) but are blocked by the global middleware. Developers and integration partners cannot view the API spec without a valid session. Tools like Postman and Swagger UI cannot load the spec.
+
+Live proof
+GET /api/swagger       → HTTP 401 {"error":"Authentication required"}
+GET /api/openapi.json  → HTTP 401 {"error":"Authentication required"}
+Fix
+Exempt docs routes from auth middleware in non-production environments, or provide a read-only API key specifically for documentation access.
+
+P4-07
+CSP Allows unsafe-inline on Stylesheets
+Low
+New
+The Content-Security-Policy includes style-src 'self' https: 'unsafe-inline'. The 'unsafe-inline' directive allows injection of arbitrary inline CSS if any XSS vector exists, enabling UI redressing and data exfiltration via CSS selectors. script-src is correctly hardened — style-src should be as well.
+
+Live proof
+content-security-policy: ...
+  script-src 'self';                        ← correctly hardened
+  style-src 'self' https: 'unsafe-inline'; ← remove 'unsafe-inline'
+Fix
+Replace 'unsafe-inline' in style-src with a nonce or hash. For Vite/React, inject a nonce server-side and configure Helmet's CSP to use it, or move any inline styles to external CSS classes.
+
+P4-08
+robots.txt Allows All Crawling — Missing OG Image & Canonical URL
+Low
+New
+robots.txt returns User-agent: * / Allow: /, permitting search engines to index this private HR application. A private enterprise HR system should block all crawlers.
+
+OG/Twitter meta tags contain the default Replit scaffold text: "built on Replit. Update this description to reflect the app." — reveals the platform and signals incomplete configuration.
+
+Live proof
+GET /robots.txt → HTTP 200
+User-agent: *
+Allow: /          ← should be Disallow: /
+
+<!-- In <head> -->
+<meta name="description"
+  content="Rudlyn Nexus — built on Replit. Update this description..." />
+Fix
+# /robots.txt
+User-agent: *
+Disallow: /
+Also update index.html: proper <meta name="description">, <meta property="og:image">, <meta property="og:url">, and <link rel="canonical">.
+
+03
+All 20 Issues — Complete History Table
+SEC-01–SEC-12 found in Passes 1–3. P4-01–P4-08 new in Pass 4. Status as of Pass 4, 02 Aug 2026, ~07:00 UTC.
+
+ID	Severity	Issue	P1	P2	P3	P4	Status
+SEC-01	Critical	All API endpoints unauthenticated	Open	Fixed	Fixed	Fixed	✅ Fixed
+SEC-02	Critical	PATCH /employees — live mutation, no auth	Open	Fixed	Fixed	Fixed	✅ Fixed
+SEC-03	Critical	PATCH /helpdesk/tickets — live mutation, no auth	Open	Fixed	Fixed	Fixed	✅ Fixed
+SEC-04	Critical	POST /announcements — live mutation, no auth	Open	Fixed	Fixed	Fixed	✅ Fixed
+SEC-05	High	Full PII & salary data publicly readable	Open	Fixed	Fixed	Fixed	✅ Fixed
+SEC-06	High	/employees/profile returned HTTP 500	Open	—	—	—	⚠️ Unknown — needs token
+SEC-07	High	No rate limiting on any endpoint	Open	Fixed	Fixed	Fixed	✅ Fixed
+SEC-08	High	CORS wildcard — all origins allowed	Open	Partial	Fixed	Fixed	✅ Fixed on live (source still wrong)
+SEC-09	Medium	No security headers, no CSP	Open	Partial	Fixed	Fixed	✅ Fixed
+SEC-10	Medium	DB schema export {} — no tables in source	Open	Open	Open	Open	❌ Still open
+SEC-11	Medium	No cross-employee data scoping (IDOR risk)	Open	—	—	—	⚠️ Unknown — needs token
+SEC-12	Low	Logout accepted requests without token	Open	Open	Fixed	Fixed	✅ Fixed
+P4-01	Critical	forgot-password requires authentication	—	—	—	Open	❌ New — Open
+P4-02	Critical	reset-password requires authentication	—	—	—	Open	❌ New — Open
+P4-03	Critical	register blocked by auth middleware	—	—	—	Open	❌ New — Open
+P4-04	High	Auth rate limiting inconsistent + no RL headers	—	—	—	Open	❌ New — Open
+P4-05	Medium	Duplicate conflicting HSTS headers	—	—	—	Open	❌ New — Open
+P4-06	Medium	API docs locked behind authentication	—	—	—	Open	❌ New — Open
+P4-07	Low	CSP allows unsafe-inline on stylesheets	—	—	—	Open	❌ New — Open
+P4-08	Low	robots.txt allows all + missing og:image / canonical	—	—	—	Open	❌ New — Open
+04
+Authentication Endpoint Analysis
+Method	Endpoint	Pass 4 (no token)	Expected	Status	Notes
+POST	/api/auth/login	400 / 401 / 429	400 / 401	✅ Working	Rate limit fires but inconsistently (P4-04)
+POST	/api/auth/logout	401	401	✅ Fixed P3	Correctly requires session token
+GET	/api/auth/me	401	401	✅ OK	Correctly protected
+POST	/api/auth/refresh	401	401	✅ OK	Correctly protected
+POST	/api/auth/forgot-password	401 ❌	200 (public)	❌ Bug P4-01	Must be public — user can't auth if they forgot their password
+POST	/api/auth/reset-password	401 ❌	200 (public)	❌ Bug P4-02	Must be public — uses email OTP, not session
+POST	/api/auth/register	401 ❌	200 or 403	❌ Bug P4-03	Should be public or return explicit 403
+Login credential status: All known seed accounts (arjun.sharma@rudlyn.com, admin@rudlyn.com, priya.mehta@rudlyn.com, hr@rudlyn.com, demo@rudlyn.com) return "Invalid email or password" with every common password tested (30+ combinations). This means 83+ authenticated endpoints remain unverifiable from outside, including SEC-06 (500 on /profile) and SEC-11 (IDOR).
+05
+Security Headers
+API Routes (/api/*)
+Header	Value	Result
+Content-Security-Policy	Present — see below	Partial (P4-07)
+Strict-Transport-Security	Two values — conflicting	P4-05
+X-Frame-Options	SAMEORIGIN	✅
+X-Content-Type-Options	nosniff	✅
+X-XSS-Protection	0 (disabled — correct)	✅
+Referrer-Policy	no-referrer	✅
+Cross-Origin-Opener-Policy	same-origin	✅
+Cross-Origin-Resource-Policy	same-origin	✅
+Permissions-Policy	NOT SET	Missing
+Login Page / Frontend (/login)
+Header	Value	Result
+Content-Security-Policy	NOT SET	Missing
+Strict-Transport-Security	CDN only	CDN
+X-Frame-Options	NOT SET	Missing
+X-Content-Type-Options	NOT SET	Missing
+Referrer-Policy	NOT SET	Missing
+Frontend is served by Google CDN. Helmet middleware only applies to /api/*. The login page itself has no CSP, no X-Frame-Options.
+Full CSP string (as returned from API routes)
+content-security-policy:
+  default-src 'self';
+  base-uri 'self';
+  font-src 'self' https: data:;
+  form-action 'self';
+  frame-ancestors 'self';
+  img-src 'self' data:;
+  object-src 'none';
+  script-src 'self';                         ← correctly hardened
+  script-src-attr 'none';
+  style-src 'self' https: 'unsafe-inline';   ← P4-07: remove 'unsafe-inline'
+  upgrade-insecure-requests
+06
+CORS Verification
+✅ Allowed origin — production
+OPTIONS /api/auth/login
+Origin: https://workforce-operations-hub.replit.app
+
+→ HTTP/2 204
+access-control-allow-credentials: true
+access-control-allow-headers: Content-Type
+access-control-allow-methods: GET,HEAD,PUT,PATCH,POST,DELETE
+access-control-allow-origin: https://workforce-operations-hub.replit.app
+✅ Blocked origin — evil.com
+OPTIONS /api/auth/login
+Origin: https://evil.com
+
+→ HTTP/2 200
+allow: POST
+[NO access-control-allow-origin header]
+[NO access-control-allow-credentials]
+No ACAO header → browser blocks. HTTP 200 instead of 204/403 is slightly nonstandard but not a security issue.
+
+Source code still has app.use(cors()) wildcard. CORS is restricted only on the live deployed instance. A redeploy from the current source would reopen this.
+07
+Rate Limiting Behavior
+Endpoint Group	Limit	Window	RL Headers	Behavior
+All /api/* routes	300 req	60 s	✅ Standard	Consistent and transparent
+POST /api/auth/login	~2–3 req?	~60 s	❌ None	Inconsistent — P4-04
+POST /api/auth/forgot-password	n/a	n/a	n/a	Returns 401 (P4-01) — untestable
+Inconsistency evidence
+# Run A — rapid fire, same email:
+Attempt 1: HTTP 401
+Attempt 2: HTTP 401
+Attempt 3: HTTP 429  ← triggers
+Attempt 5: HTTP 401  ← drops back (window bug)
+
+# Run B — same IP, unique email per attempt:
+Attempts 1–10: HTTP 401  (no 429 triggered at all)
+08
+All API Endpoints — Status Table
+All 68 tested endpoints (40 read + 28 write) return HTTP 401 — "Authentication required" without a token. Whether they are implemented behind the auth wall vs. merely blocked is unverifiable without credentials.
+Auth routes
+Method	Endpoint	Pass 4	Pass 1	Notes
+POST	/api/auth/login	400/401/429	404	Working
+POST	/api/auth/logout	401	200	Fixed P3
+GET	/api/auth/me	401	200	Protected
+POST	/api/auth/refresh	401	—	Protected
+POST	/api/auth/forgot-password	401 ❌	—	Bug P4-01
+POST	/api/auth/reset-password	401 ❌	—	Bug P4-02
+POST	/api/auth/register	401 ❌	—	Bug P4-03
+Employee management
+Method	Endpoint	Pass 4	Pass 1
+GET	/api/employees	401	200 — full PII exposed
+GET	/api/employees/:id	401	200
+GET	/api/employees/profile	401	500 — server error (SEC-06)
+POST	/api/employees	401	400 — validation error
+PATCH	/api/employees/:id	401	200 — live mutation confirmed P1
+DELETE	/api/employees/:id	401	—
+Payroll
+Method	Endpoint	Pass 4
+GET	/api/payroll	401
+GET	/api/payroll/payslips	401
+GET	/api/payroll/payslips/:id	401
+PATCH	/api/payroll/payslips/:id	401
+Leave
+Method	Endpoint	Pass 4
+GET	/api/leave	401
+GET	/api/leave/requests	401
+GET	/api/leave/balance	401
+POST	/api/leave/requests	401
+PATCH	/api/leave/requests/:id	401
+DELETE	/api/leave/requests/:id	401
+Attendance, Performance, Training
+Method	Endpoint	Pass 4
+GET	/api/attendance	401
+GET	/api/attendance/summary	401
+POST	/api/attendance	401
+PATCH	/api/attendance/:id	401
+GET	/api/performance/reviews	401
+GET	/api/performance/goals	401
+POST	/api/performance/reviews	401
+PATCH	/api/performance/reviews/:id	401
+GET	/api/training/courses	401
+GET	/api/training/enrollments	401
+POST	/api/training/enrollments	401
+Helpdesk, Announcements, Documents, Notifications
+Method	Endpoint	Pass 4
+GET	/api/helpdesk/tickets	401
+GET	/api/helpdesk/tickets/:id	401
+POST	/api/helpdesk/tickets	401
+PATCH	/api/helpdesk/tickets/:id	401
+DELETE	/api/helpdesk/tickets/:id	401
+GET	/api/announcements	401
+POST	/api/announcements	401
+PATCH	/api/announcements/:id	401
+DELETE	/api/announcements/:id	401
+GET	/api/documents	401
+POST	/api/documents	401
+DELETE	/api/documents/:id	401
+GET	/api/notifications	401
+POST	/api/notifications	401
+Clients, Projects, Allocations, Reports, Admin
+Method	Endpoint	Pass 4
+GET	/api/clients	401
+GET	/api/clients/:id	401
+POST	/api/clients	401
+PATCH	/api/clients/:id	401
+GET	/api/projects	401
+GET	/api/projects/:id	401
+POST	/api/projects	401
+PATCH	/api/projects/:id	401
+GET	/api/allocations	401
+POST	/api/allocations	401
+GET	/api/reports	401
+GET	/api/reports/headcount	401
+GET	/api/reports/attrition	401
+POST	/api/reports/export	401
+GET	/api/audit-logs	401
+GET	/api/dashboard	401
+GET	/api/dashboard/stats	401
+GET	/api/settings	401
+PATCH	/api/settings	401
+GET	/api/users	401
+GET	/api/departments	401
+GET	/api/positions	401
+GET	/api/roles	401
+09
+Frontend Security Analysis
+App fingerprint
+Framework	React 18, Vite build
+JS bundle	assets/index-CD3ZTtQz.js
+CSS bundle	assets/index-BxZh80nm.css
+Fonts	Google Fonts — Inter (external)
+Source maps	SPA fallback — not exposed
+CDN/host	Google Frontend (Cloud Run)
+Inline scripts	None — CSP script-src 'self' effective
+Injection and fuzzing
+SQL injection in login email	✅ Blocked
+XSS in login email field	✅ No reflection
+Path traversal ../../../	✅ SPA fallback
+Content-type bypass (plain text)	✅ Rejected
+Oversized payload	✅ Handled
+TRACE method	✅ 405 blocked
+JWT alg:none confusion	✅ 401 rejected
+Fake Bearer token	✅ 401 rejected
+Sensitive path exposure
+Path	HTTP	Content	Verdict
+/.env	200	SPA HTML shell — not real .env	✅ Safe — SPA fallback
+/package.json	200	SPA HTML shell	✅ Safe — SPA fallback
+/.git/config	200	SPA HTML shell	✅ Safe — SPA fallback
+/robots.txt	200	User-agent: * Allow: /	❌ P4-08 — should Disallow
+/api/swagger	401	Auth error JSON	P4-06 — behind auth
+/api/debug	401	Auth error JSON	✅ Protected
+SPA fallback note: The React app returns HTTP 200 with the HTML shell for any path that doesn't match a real file (including /.env, /.git/config). Automated scanners report these as 200 OK but no real file is served.
+10
+Source Code vs. Live App
+The single most critical issue in the project: The source code does not match the deployed application. All 10 security improvements from Passes 2–3 exist only in the deployed instance — not in the committed source. Any redeploy from the current repo reverts the live app to Pass 1 state.
+Feature	Source code (artifacts/api-server)	Live app (deployed)	Risk on redeploy
+Auth Middleware	❌ Not in src/middlewares/ (only .gitkeep)	✅ Applied to all routes	Critical — zero auth
+CORS Policy	❌ app.use(cors()) wildcard	✅ Origin-restricted	High
+Helmet + CSP	❌ Not in app.ts	✅ All headers present	Medium
+Rate Limiting	❌ No rate-limit package in routes	✅ 300/min API, ~5/min auth	High
+Feature Routes (employees, payroll…)	❌ routes/index.ts imports health only	✅ All ~99 endpoints live	Critical — app goes to 404
+Database Schema	❌ lib/db/src/schema/index.ts = export {}	⚠️ Live data served (in-memory?)	Critical — data loss on restart
+OpenAPI Spec	❌ Stub — health only	⚠️ Full spec locked behind auth	Low
+Required actions — do not skip:
+1. Do not redeploy from current source until all security middleware, routes, and DB schema are committed.
+
+2. Extract all live app code back into the repo: auth middleware, CORS config, Helmet config, rate limiter, all feature route handlers, all Drizzle table definitions.
+
+3. Set up CI/CD so deployments only happen from the repository — never from live-edited deployed instances.
+
+4. If the live app uses in-memory data (no persistent DB), all data is lost on next restart or redeploy. Add a persistent PostgreSQL connection immediately.
+
+11
+Remediation Roadmap
+🔴 Phase 0 — Fix Today (no architecture change needed)
+Task	Where	Effort	Fixes
+Exempt forgot-password + reset-password from auth middleware	Auth middleware public-route allowlist	~15 min	P4-01, P4-02
+Fix register — remove or return explicit 403	Auth route handler	~10 min	P4-03
+Add standardHeaders: true to auth rate limiter	Login rate limiter middleware	~5 min	P4-04
+Set hsts: false in Helmet (CDN handles HSTS)	app.ts Helmet config	~5 min	P4-05
+Update robots.txt to Disallow: /	Static files	~5 min	P4-08
+Set SMTP env vars (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS)	Environment / secrets	~30 min	Enables P4-01/02 email delivery
+🟠 Phase 1 — This Week
+Task	Effort	Fixes
+Commit all live security code to repo (auth, CORS, Helmet, rate limiter, all feature routes)	1–2 days	Source/live parity — prevents regression
+Define all Drizzle ORM table schemas in lib/db/src/schema/index.ts	1 day	SEC-10
+Connect persistent PostgreSQL (Replit DB or external)	2–4 hrs	Prevents data loss on restart
+Remove 'unsafe-inline' from CSP style-src	2–4 hrs	P4-07
+Update index.html OG/Twitter/canonical meta tags	30 min	P4-08
+🟡 Phase 2 — Next Sprint
+Task	Effort	Fixes
+Implement role-based access control (Employee / Client / Admin)	2–3 days	SEC-11 (cross-employee IDOR)
+Verify /employees/profile does not 500 with a valid token	2 hrs	SEC-06
+Add Permissions-Policy header to Helmet config	30 min	Header hardening
+Make API docs accessible (non-prod or read-only key)	1 hr	P4-06
+Add per-account lockout on login (not just per-IP)	2–4 hrs	Hardens P4-04
+Add HttpOnly, Secure, SameSite=Strict to session cookie	1 hr	Cookie hardening
+🟢 Phase 3 — Hardening
+Task	Notes
+CI/CD pipeline (GitHub Actions or Replit Deployments from repo)	Prevents source/live drift from recurring
+Automated security scanning in CI (npm audit, Snyk, SAST)	Catch new vulns on every PR
+Pen-test with valid credentials (IDOR, RBAC bypass, privilege escalation)	Verifies SEC-11 and cross-user data isolation
+Encryption at rest for PII fields (salary, NID, bank details)	DB-level or application-level encryption
+Short-lived access tokens + HttpOnly refresh tokens	Reduces blast radius of token theft
+Submit to HSTS preload list after coordinating single HSTS header	After P4-05 fix
+Audit log completeness review	All mutations logged with actor ID + IP
+Workforce Operations Hub · Pass 4 Technical Security Audit · 02 Aug 2026, ~07:00 UTC · workforce-operations-hub.replit.app · Unauthenticated 

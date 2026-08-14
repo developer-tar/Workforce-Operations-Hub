@@ -1,0 +1,266 @@
+# Rudlyn Nexus — QA Audit Report (Final)
+
+**Platform:** workforce-operations-hub.replit.app ("Rudlyn Nexus")
+**Prepared for:** Development team — corrective action before go-live
+**Scope tested:** Employee (Arjun Patra), Client (Sarah Mitchell / Horizon Foods), Full Admin (Vikram Singh), plus HR (Karthik Rao), Recruiter (Neha Gupta) and Finance (Meera Iyer) admin personas. Every sidebar section across all three roles was opened; every form, button, toggle, vote, and approval that could be tested without corrupting shared demo data was actually submitted/clicked, not just viewed.
+**Method:** Real interaction testing (form submissions, approvals, votes) plus cross-page and cross-role data reconciliation — the same employee/client/contract checked from multiple logins to verify the numbers agree.
+
+## How to read this report
+
+Each issue has an ID, a severity, exact steps to reproduce, what should happen, what actually happens, and the affected URL(s). Severities:
+
+- **Blocker** — breaks a core legal/compliance/financial function or fabricates data. Must fix before go-live.
+- **High** — visible, reproducible defect a real user or client will hit quickly. Should fix before go-live.
+- **Medium** — real bug, lower visibility or workaround exists. Fix soon after launch.
+- **Low** — cosmetic or minor UX inconsistency.
+
+---
+
+## BLOCKER
+
+### BUG-01 — Every mandatory compliance-training CTA is a dead link
+**Severity:** Blocker
+**URL:** `/wellness`, `/policies`
+**Steps to reproduce:**
+1. Log in as Employee (Arjun Patra).
+2. Go to Wellness Studio → click **Register** on "Stress Relief Workshop."
+3. Go to Policies & Compliance → click **Start Now** on "Code of Conduct Acknowledgement" (mandatory, due May 20).
+4. Repeat for **Start Now** on "POSH Awareness Training" (mandatory, due Jun 30).
+5. Repeat for **Continue** on "Annual Investment Declaration" (mandatory, 60% complete, due May 31).
+
+**Expected:** Each button opens the corresponding programme/policy page so the employee can complete the action.
+**Actual:** All four return a styled 404 ("Programme not found" / "Policy not in the library") with a broken reference slug:
+- `stress-relief-workshop` (real page exists at `stress-relief`)
+- `code-of-conduct-acknowledgement` (real page exists as "Code of Conduct" in the library)
+- `posh-awareness-training`
+- `annual-investment-declaration`
+
+**Root cause hypothesis:** The CTA is constructing a slug from the checklist item's label instead of using the item's real content ID (e.g. appending `-acknowledgement`/`-workshop`/`-training`/`-declaration` to a slugified title). Since the same failure mode hits four unrelated buttons across two different modules, this is very likely one shared component/link-builder, not four separate bugs.
+**Business impact:** Employees cannot complete a single piece of mandatory compliance/HR training (Code of Conduct, POSH, tax declaration) through the UI. This is a legal/compliance exposure, not just a UX papercut.
+
+---
+
+### BUG-02 — Company-wide headcount and revenue figures contradict each other across core admin screens
+**Severity:** Blocker
+**URL:** `/admin`, `/admin/employees`, `/admin/clients`, `/admin/billing`, `/admin/compliance` vs `/admin/reports` (Executive Reports & Analytics) vs `/admin/payroll`
+**Data:**
+| Page | Active FTEs | Revenue/Billing |
+|---|---|---|
+| Admin Home | 8,412 | ₹342.6 Cr (April MRR) |
+| Employees directory | 8,412 | — |
+| Client Engagements | 8,412 | ₹342.6 Cr combined MRR |
+| Billing & Invoices | — | ₹342.6 Cr billed (April) |
+| Statutory Compliance | 8,412 | — |
+| Payroll Runs | 8,412 | ₹38.42 Cr April gross payroll |
+| Executive Reports & Analytics | **192** | **₹19.8 Cr** |
+| Client Statements & Invoices (line-item total) | — | **~₹1.98 Cr** invoiced MTD across the 10 listed invoices |
+
+**The core problem:** Headcount (8,412) is used consistently almost everywhere, but the **₹342.6 Cr MRR/billing figure quoted on Admin Home, Clients, and Billing & Invoices is not supportable by the platform's own payroll data.** Payroll Runs — the module that should be the ground truth for cost — shows ₹38.42 Cr gross payroll for those same 8,412 FTEs. Using the real observed client margin (Horizon Foods: $2,321 billed vs $1,718 take-home ≈ 1.27x), ₹38.42 Cr in payroll cost implies revenue somewhere around ₹48–50 Cr — nowhere close to ₹342.6 Cr (an ~8.9x implied margin). Meanwhile Executive Reports & Analytics' ₹19.8 Cr is roughly in the right ballpark against payroll cost, but its 192-FTE headcount is itself an outlier against the 8,412 used everywhere else, including its own per-client revenue breakdown (HDFC ₹4.96Cr + Maruti Suzuki ₹3.30Cr + Tanishq ₹2.24Cr + Horizon Foods ₹2.83Cr + others ≈ ₹19.8Cr — internally consistent, just disconnected from the 8,412-FTE dataset used elsewhere).
+
+**Expected:** One source of truth for headcount and revenue, referenced identically by every page.
+**Actual:** At least three numbers in circulation (8,412 / 192 FTEs; ₹342.6 Cr / ₹38.42 Cr payroll cost / ₹19.8 Cr / ~₹1.98 Cr MTD invoiced) that do not reconcile with each other under any consistent margin assumption.
+**Business impact:** This is the first screen a Full Admin sees. If any admin, investor, or auditor cross-references two of these pages, the platform's credibility on financial data is immediately in question.
+
+---
+
+### BUG-03 — Employee-to-client assignment is inconsistent across pages (data-integrity, not display)
+**Severity:** Blocker
+**URL:** `/admin/employees`, `/admin/performance`, `/admin/salaries`, `/admin/bank-accounts`, `/admin/leave`, `/client/team` (as Sarah Mitchell)
+**Case 1 — Priya Sharma (RUD-2023-0512):**
+| Page | Client | Level |
+|---|---|---|
+| Admin → Employees directory | **Tata 1mg** | L4 |
+| Admin → Performance & L&D | Horizon Foods | L4 |
+| Admin → Salary Roster | Horizon Foods | L4 |
+| Admin → Salary Account Verification | Horizon Foods | — |
+| Client (Sarah Mitchell) → My Team | Horizon Foods | **L5** |
+
+Four of five sources agree on Horizon Foods; the **Employees directory** specifically shows the wrong client (Tata 1mg), and the level is inconsistent between L4 (all admin pages) and L5 (client's own roster).
+
+**Case 2 — Karan Mehta (RUD-2024-1102):**
+| Page | Client | Title |
+|---|---|---|
+| Admin → Performance & L&D | **HDFC Bank** | MarTech Engineer |
+| Admin → Salary Roster | **HDFC Bank** | MarTech Engineer |
+| Admin → Leave Management (scoped "Client: Horizon Foods") | Horizon Foods | — |
+| Client (Sarah Mitchell) → My Team | **Horizon Foods** | **Sr. UI/UX Designer** |
+
+Here the split runs the other way: two admin pages agree on HDFC Bank/MarTech Engineer, while Leave Management and the client's own roster say Horizon Foods, with the client giving an entirely different job title.
+
+**Expected:** A single employee ID resolves to one client and one job title everywhere in the system.
+**Actual:** The same employee ID resolves to different employers and titles depending which screen is open.
+**Business impact:** This directly undermines the platform's core value proposition — "we know exactly which of your dedicated staff works for which client, transparently." If a client or admin cross-checks their team roster against payroll/performance records, the numbers won't match. This needs a single canonical employee↔client mapping table that every module reads from.
+
+---
+
+## HIGH
+
+### BUG-04 — "Days remaining" countdown appears to be a hardcoded/static value in at least two records
+**Severity:** High
+**URL:** `/projects` (Project Nexus Alpha), `/admin/contracts` (MSA-2024-001)
+**Evidence:**
+- **Project Nexus Alpha** — engagement end date **Dec 31, 2025**, shown as "Active Engagement" (green) with **"596 days remaining."** The app's own internal "now" (confirmed via the Payslip Centre's "NOW" marker) is May 2026 — five months *after* this project's stated end date. A project that ended five months ago cannot have 596 days left.
+- **MSA-2024-001 (HDFC Bank)** — contract end date **Dec 31, 2026**, a full year later than Project Nexus Alpha's end date — also shows **"596 days remaining."**
+
+Two completely unrelated records, with end dates a year apart, display the identical "596 days remaining." This is not a rounding coincidence — it strongly suggests the "days remaining" badge is a static placeholder value in at least some code paths rather than a live `(endDate - today)` calculation. By contrast, the Maruti Suzuki MSA on the same Contracts & SOWs page (`2026-05-31` end date) shows "16d left," which is arithmetically correct against a ~May 2026 "today" — so the bug is per-record, not universal.
+**Expected:** Every "days remaining" figure is computed live from the record's own end date and the current date.
+**Actual:** At least two records show an identical, stale 596-day figure regardless of their actual end date.
+**Suggested next step for engineering:** Search the codebase for `596` as a literal/default value in whatever component renders "days remaining" badges.
+
+---
+
+### BUG-05 — A client's own Reports page contradicts its own chart and KPI card
+**Severity:** High
+**URL:** `/client/reports` (as Sarah Mitchell, Horizon Foods)
+**Steps to reproduce:** Log in as Client → Workforce & Operations Reports.
+**Expected:** The "Active FTEs" KPI card, the "GCC headcount · 12-month growth" bar chart, and the "Monthly workforce register" table below it should all agree.
+**Actual:**
+- KPI card: **"Active FTEs: 7."**
+- Bar chart directly below it, same page: headcount rising steadily from 11 (Jun 2025) to **18 (May 2026)** — never touching 7 anywhere in the 12-month series.
+- Monthly workforce register table, same page: May 2026 row shows headcount **18**.
+- Every *other* page showing this client's headcount agrees with "7–8," not "18": Partnership Profile ("8 GCC talent, 7 active"), My Team ("8 on roster, 7 active + 1 on leave"), Salaries & CTC ("8 FTEs, 8 employees paid"), GCC Compliance ("Team Compliance 7/8," "UAN linked for all 8 FTEs"), Development & L&D ("8-FTE team").
+
+**Business impact:** This is the exact page a client would screenshot for a QBR or renewal conversation. It contradicts itself in the first three inches of the screen.
+
+---
+
+### BUG-06 — Global header search does not filter results
+**Severity:** High
+**URL:** All roles, top search bar (present on Employee/Client/Admin)
+**Steps to reproduce:** As Full Admin, on the Clients page, type "Horizon Foods" into the header search bar and press Enter.
+**Expected:** Results scoped to "Horizon Foods."
+**Actual:** Silently redirects to `/admin/employees?q=Horizon%20Foods` and renders the **full, unfiltered directory of all 8,412 employees** ("Showing 10 of 10 on this page · 8,412 total") — the query string is present in the URL but has no visible effect on the results shown. None of the ten employees returned have any connection to "Horizon Foods" except by coincidence.
+**Business impact:** Every screen has this search bar; if it's broken everywhere (not just on this one entry point), it's a platform-wide first impression problem, independent of the deeper data bugs above.
+
+---
+
+### BUG-07 — Client Payment Method page shows contradictory setup/auto-pay state
+**Severity:** High
+**URL:** `/client/payment-method` (as Sarah Mitchell)
+**Expected:** A payment method is either configured (and auto-pay can run against it) or not configured (and auto-pay cannot be active).
+**Actual:** The page header badge reads **"SETUP REQUIRED"** and the "Method" KPI card reads **"None · Not configured."** Directly below, the same page states **"Auto-pay: Enabled"** and "Auto-pay is active. Your saved method is charged on the 5th of each month," with a "Next charge: June 5, 2026 (~$17.3K estimated)." The page cannot simultaneously have no configured payment method and an active, scheduled auto-charge against a "saved method" that doesn't exist per its own header.
+
+---
+
+### BUG-08 — Reimbursements "Monthly History" panel shows a literal "Invalid Date" label and a wrong aggregate status
+**Severity:** High
+**URL:** `/reimbursements` (as Employee)
+**Expected:** Claims grouped by month (e.g., "May 2026") with an accurate rollup status.
+**Actual:** The Monthly History panel displays the literal text **"Invalid Date"** as the group label for all 4 claims (₹25,400 total) — a JavaScript date-formatting/parsing failure, not a display placeholder. The same card also shows a single **"Pending"** status badge for the full ₹25,400, even though of the 4 underlying claims only 1 (₹3,200) is actually pending — the other 3 (₹22,200) are Approved or Processed. Both the date and the status rollup are wrong.
+
+---
+
+## MEDIUM
+
+### BUG-09 — Two disconnected timesheet datasets on the same Client Approval Inbox page
+**Severity:** Medium
+**URL:** `/client/approvals` (as Sarah Mitchell)
+**Steps to reproduce:** Open Approval Inbox → "Team Requests" tab → approve Arjun Patra's "Week 19 timesheet · 47.5 hrs." Then open the "Timesheet Approvals" tab.
+**Expected:** The approval should be reflected consistently, and the "Timesheet (Pending)" KPI card should decrement.
+**Actual:** The "Timesheet Approvals" tab shows an entirely different, differently-labeled set of timesheets for the same employee ("May W3 · 42h total," "May W2 · Approved → HR") that does not include the "Week 19" item just approved. The "Timesheet (Pending)" KPI stayed at 2 throughout — it's tracking the second, disconnected dataset. Admin's own Timesheet Management page (`/admin/timesheet`) matches the "Timesheet Approvals" tab's data ("May W3," 42h), not the "Team Requests" tab's data — so "Team Requests" appears to be the disconnected one.
+
+---
+
+### BUG-10 — Open requisitions counter is mathematically impossible (confirmed from three independent angles)
+**Severity:** Medium (carried over from first pass, reconfirmed)
+**URL:** `/admin` (Admin Home), `/admin/recruitment`, Recruiter's own dashboard, `/client/talent-sourcing`
+**Actual:** Admin Home and Recruitment Pipeline both show **"6 open requisitions · 21 in client review."** You cannot have 21 requisitions "in a stage" when the total is 6. The client's own Talent Sourcing page independently agrees the real number is 6 open roles. "21 in client review" looks like a hardcoded sub-label never wired to live data — it also didn't change when a new test requisition was created in the earlier audit pass (6 → 7, "21" stayed put).
+
+---
+
+### BUG-11 — Employee leave balance mismatch between two screens for the same employee
+**Severity:** Medium (carried over, still open)
+**URL:** `/leave` (dashboard) vs `/leave/apply` (Apply for Leave form)
+**Actual:** Leave & Attendance dashboard shows Annual `13`, Sick `8`, Casual `5`, Comp-Off `2`. The Apply for Leave form's "Your Balance" panel, reached one click away, shows Annual `18`, Sick `10`, Casual `6`, Comp-Off `2`. Only Comp-Off matches.
+
+---
+
+### BUG-12 — Salary Account shows "Setup Required" for an employee with 6+ months of real payroll history
+**Severity:** Medium
+**URL:** `/salary-account` vs `/payslips` (as Employee, Arjun Patra)
+**Actual:** Salary Account page shows badge **"SETUP REQUIRED"** with a completely empty bank-details form (no account number, no bank selected). Meanwhile the Payslip Centre for the same employee shows "YTD Net Pay ₹3,61,500 · Credited to bank" and six real "PUBLISHED" monthly payslips going back to at least Dec 2025, each downloadable. An employee cannot have been paid every month via bank transfer while simultaneously never having submitted a salary account.
+
+---
+
+### BUG-13 — "Download bank file" produces no response
+**Severity:** Medium (carried over, still open)
+**URL:** `/admin/payroll`
+**Actual:** Clicking "Download bank file" produces no toast, no file, and no visible change of any kind — no error either. By contrast, "Run May 2026 payroll" on the same page correctly shows a confirming toast. The button appears entirely non-functional.
+
+---
+
+### BUG-14 — New Requisition form fails validation silently
+**Severity:** Medium (carried over, still open)
+**URL:** `/admin/recruitment/new`
+**Actual:** Submitting with the required `CLIENT` field left on its placeholder produces no inline error, no toast, no shake — nothing. The form just doesn't submit, with no indication why. (For contrast: the Reimbursement claim form tested in this pass — §BUG list "What Works Well" — does this correctly, with a clear "Attach at least one receipt" toast.)
+
+---
+
+### BUG-15 — Notifications "Mark all read" incorrectly clears the Pending Approvals counter (Employee side only)
+**Severity:** Medium (carried over, still open on Employee; confirmed **not** reproduced on Client side this pass)
+**URL:** `/notifications` (Employee)
+**Actual:** Clicking "Mark all read" correctly zeroes the unread count but also zeroes "Pending Approvals" (1 → 0), even though the underlying approval (a direct report's leave request) is still genuinely unresolved — confirmed still open on the real Approvals Centre. Note: the equivalent action on the **Client** side (`/client/notifications`) was retested this pass and does **not** reproduce this bug — "Mark all read" there correctly leaves the "Approvals" KPI untouched. So this is specifically an Employee-side notification/approval coupling bug, not a platform-wide one.
+
+---
+
+## LOW
+
+### BUG-16 — Approval History doesn't reflect a just-completed approval
+**URL:** `/approvals` (Employee, Approvals Centre)
+Approving an expense claim works (counter decrements, toast confirms), but the item never appears in the "Approval History" table below — it reads as a static list.
+
+### BUG-17 — eFACILITY "Today's Office" card shows a broken image
+**URL:** `/facility`
+The office photo fails to render; only a broken-image icon with alt text "Office" is shown. Cosmetic.
+
+### BUG-18 — Success toast missing on New Requisition
+**URL:** `/admin/recruitment/new`
+Once correctly filled, the form does submit successfully end-to-end (new requisition appears, counter increments), but with no success confirmation — inconsistent with Leave Approve and Payroll Run, which both confirm clearly.
+
+### BUG-19 — Duplicate/ambiguous employee name in the same dataset
+**URL:** `/admin/salaries`
+The FTE Salary Roster includes an employee "Vikram Singh (RUD-2023-0891) · Content QA Lead · L4 · Zomato" — a different person from the actual Full Admin login "Vikram Singh" (Chief Operating Officer). A record in Salary Account Verification also lists a "Vikram Singh · Content Strategist · Horizon Foods" with yet another title/client combination and no visible employee ID to confirm whether it's the same person. Not confirmed as a data-integrity bug on its own, but worth a name-collision check given how much data confusion already exists around employee identity elsewhere in this report (see BUG-03).
+
+---
+
+## Verified — NOT bugs (retracted from earlier notes)
+
+- **Payslip row click.** An earlier pass flagged clicking a payslip row as a possible dead click. Retested this pass: the row itself has no click target by design, but the **"Download PDF" button on each payslip card works correctly** — clicking it produced a clear "Payslip downloaded — May 2026 · ₹72,300" toast. Not a bug.
+- **Employee-side Notifications/Approvals coupling.** Retested on the Client side specifically to see if it was systemic — it is not; only the Employee side reproduces BUG-15.
+
+---
+
+## What works well (confirmed this pass — don't break these)
+
+- **AI Workspace is a real, working LLM copilot**, not a mockup — sent it a live question and received a genuine streamed, context-aware response (correctly referenced the logged-in employee's actual ID when drafting a follow-up email).
+- **Innovation Hub voting is fully live** — upvoting correctly incremented the item's count, the "Top voted this quarter" sidebar, and the user's personal vote counter in real time.
+- **Investments & Tax calculator is correct** — toggling Old/New tax regime live-recalculates taxable income and tax payable using believable Indian slab math.
+- **Role-based access control is correctly implemented across all four tested admin personas** (Full Admin, HR, Recruiter, Finance) — each sees a properly scoped sidebar with no leakage into other departments' modules.
+- **Reimbursement claim submission has real, working validation** — attempting to submit without a receipt correctly blocks with a clear "Attach at least one receipt or invoice" toast.
+- **Exit Management, Performance & Goals (SMART-goal builder with live scoring), and the promotion workflow** (client-submitted promotion request correctly appears with matching numbers in Admin's HR Promotion Approvals queue) all work end-to-end.
+- **Most day-to-day admin modules are internally consistent** — Onboarding, HR Service Requests, Document Requests, Travel Requests, Payment Requests, Reimbursements (admin), Policies, and Statutory Compliance all have KPI counts that correctly sum to their own detail tables/tabs.
+- **Cross-role "happy path" data integrity holds** for the core leave-approval workflow: the same leave request, dates, and reason text are identical whether viewed as the employee, the client manager, or admin; the 2-stage client→HR approval chain genuinely moves state and produces correct toasts.
+- **Salary transparency is modeled correctly and intentionally** — clients see billed rate, employees see only take-home; this is a deliberate, correctly-implemented design choice, not an oversight.
+
+---
+
+## Recommended fix order
+
+1. **BUG-01** (broken compliance CTAs) — legal/compliance exposure, likely one shared root cause.
+2. **BUG-03** (employee↔client assignment inconsistency) — undermines the core product promise; needs a single source of truth.
+3. **BUG-02** (headcount/revenue contradiction) — most visible on the first screen every admin sees.
+4. **BUG-04** (hardcoded "596 days remaining") — quick to locate (search for the literal value) and high-visibility once found.
+5. **BUG-05** (client Reports self-contradiction) — client-facing, high embarrassment risk.
+6. **BUG-06** (search is non-functional) — affects every screen, easy user-facing win.
+7. **BUG-07, BUG-08** (Payment Method contradiction, Invalid Date) — both client/employee-facing financial-data trust issues.
+8. Remaining Medium/Low items — real but lower urgency; batch into a follow-up sprint.
+
+---
+
+## Testing coverage note
+
+**Deep interaction testing** (real submissions, approvals, votes, cross-page reconciliation): Admin Home/Employees/Clients/Billing/Compliance/Contracts/Payroll/Salary Roster/Reimbursements/Payment Requests/Payment Methods/Salary Accounts/Policies/Workspace Settings, Client Reports/Profile/Team/Approvals/Salaries/Talent Sourcing/Promotions/Ratings/Billing/Payment Method/Services/Development/GCC Compliance/Notifications, Employee Wellness/Policies/Exit/Learning/Performance/Investments/Innovation Hub/AI Workspace/eFACILITY/Payslips/Salary Account/Reimbursements (full submission attempt)/Projects, Recruitment Pipeline, HR Promotion Approvals, all four Admin personas' role-scoping.
+
+**Load-and-verify testing** (page opened, KPI math cross-checked, no deep form submission): Onboarding, HR Service Requests, Document Requests, Travel Requests, Timesheet/Leave Management (admin side), Nation Mentorship, Rudlyn Cares, Workforce Analytics, Records Hub, Admin Users & Roles, Reports & Analytics (admin).
+
+**Not tested / recommend a follow-up pass:** full multi-step travel-booking submission to completion; Records Hub and Admin Users & Roles deep interaction (only load-checked); Referral Program, CSR Education/Donations pages (Client side, load-checked only, not interacted with); mobile/responsive layout; browser/device compatibility; concurrent-user/race-condition testing beyond what was incidentally observed during this manual pass; load performance under realistic data volume (all testing here was against demo-scale data).

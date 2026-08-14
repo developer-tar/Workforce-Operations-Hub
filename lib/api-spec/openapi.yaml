@@ -1,0 +1,1938 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: Rudlyn Nexus Enterprise Workforce Operating System API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: employees
+    description: Employee management
+  - name: projects
+    description: Project management
+  - name: tasks
+    description: Task management
+  - name: timesheets
+    description: Timesheet management
+  - name: payroll
+    description: Payroll and finance
+  - name: learning
+    description: Learning and development
+  - name: performance
+    description: Performance management
+  - name: leave
+    description: Leave management
+  - name: announcements
+    description: Company announcements
+  - name: approvals
+    description: Approval workflows
+  - name: helpdesk
+    description: Helpdesk ticketing
+  - name: dashboard
+    description: Dashboard summaries
+  - name: openai
+    description: OpenAI AI chat, image, and audio operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  # DASHBOARD
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get operational dashboard summary
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/activity:
+    get:
+      operationId: getActivityFeed
+      tags: [dashboard]
+      summary: Get recent activity feed
+      responses:
+        "200":
+          description: Activity feed
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  /dashboard/approvals-pending:
+    get:
+      operationId: getPendingApprovals
+      tags: [dashboard]
+      summary: Get pending approvals queue
+      responses:
+        "200":
+          description: Pending approvals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Approval"
+
+  /dashboard/meetings-today:
+    get:
+      operationId: getTodaysMeetings
+      tags: [dashboard]
+      summary: Get today's meetings
+      responses:
+        "200":
+          description: Today's meetings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Meeting"
+
+  /dashboard/compliance-tracker:
+    get:
+      operationId: getComplianceTracker
+      tags: [dashboard]
+      summary: Get compliance tracking status
+      responses:
+        "200":
+          description: Compliance tracker
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComplianceItem"
+
+  # EMPLOYEES
+  /employees:
+    get:
+      operationId: listEmployees
+      tags: [employees]
+      summary: List all employees
+      parameters:
+        - name: department
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of employees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Employee"
+    post:
+      operationId: createEmployee
+      tags: [employees]
+      summary: Create employee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+
+  /employees/{id}:
+    get:
+      operationId: getEmployee
+      tags: [employees]
+      summary: Get employee by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Employee details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateEmployee
+      tags: [employees]
+      summary: Update employee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+
+  /employees/me:
+    get:
+      operationId: getMyProfile
+      tags: [employees]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: My profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+
+  # PROJECTS
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      summary: List all projects
+      responses:
+        "200":
+          description: List of projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+    post:
+      operationId: createProject
+      tags: [projects]
+      summary: Create project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+
+  /projects/{id}:
+    get:
+      operationId: getProject
+      tags: [projects]
+      summary: Get project by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Project details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateProject
+      tags: [projects]
+      summary: Update project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+
+  /projects/summary:
+    get:
+      operationId: getProjectsSummary
+      tags: [projects]
+      summary: Get projects summary stats
+      responses:
+        "200":
+          description: Projects summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectsSummary"
+
+  # TASKS
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [tasks]
+      summary: List tasks
+      parameters:
+        - name: projectId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: assigneeId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Task"
+    post:
+      operationId: createTask
+      tags: [tasks]
+      summary: Create task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+  /tasks/{id}:
+    get:
+      operationId: getTask
+      tags: [tasks]
+      summary: Get task by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Task details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+    patch:
+      operationId: updateTask
+      tags: [tasks]
+      summary: Update task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+  # TIMESHEETS
+  /timesheets:
+    get:
+      operationId: listTimesheets
+      tags: [timesheets]
+      summary: List timesheets
+      parameters:
+        - name: employeeId
+          in: query
+          schema:
+            type: integer
+        - name: week
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of timesheets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Timesheet"
+    post:
+      operationId: createTimesheet
+      tags: [timesheets]
+      summary: Submit timesheet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimesheetInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Timesheet"
+
+  /timesheets/{id}:
+    get:
+      operationId: getTimesheet
+      tags: [timesheets]
+      summary: Get timesheet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Timesheet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Timesheet"
+    patch:
+      operationId: updateTimesheet
+      tags: [timesheets]
+      summary: Update timesheet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimesheetUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Timesheet"
+
+  # PAYROLL
+  /payroll/payslips:
+    get:
+      operationId: listPayslips
+      tags: [payroll]
+      summary: List payslips
+      responses:
+        "200":
+          description: List of payslips
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Payslip"
+
+  /payroll/payslips/{id}:
+    get:
+      operationId: getPayslip
+      tags: [payroll]
+      summary: Get payslip by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Payslip details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payslip"
+
+  /payroll/overview:
+    get:
+      operationId: getPayrollOverview
+      tags: [payroll]
+      summary: Get payroll overview
+      responses:
+        "200":
+          description: Payroll overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollOverview"
+
+  /payroll/reimbursements:
+    get:
+      operationId: listReimbursements
+      tags: [payroll]
+      summary: List reimbursement claims
+      responses:
+        "200":
+          description: List of reimbursements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Reimbursement"
+    post:
+      operationId: createReimbursement
+      tags: [payroll]
+      summary: Submit reimbursement claim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReimbursementInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reimbursement"
+
+  # LEARNING
+  /learning/courses:
+    get:
+      operationId: listCourses
+      tags: [learning]
+      summary: List courses
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of courses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Course"
+
+  /learning/courses/{id}:
+    get:
+      operationId: getCourse
+      tags: [learning]
+      summary: Get course by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Course details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+
+  /learning/my-learning:
+    get:
+      operationId: getMyLearning
+      tags: [learning]
+      summary: Get my learning progress summary
+      responses:
+        "200":
+          description: My learning summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningDashboard"
+
+  /learning/certifications:
+    get:
+      operationId: listCertifications
+      tags: [learning]
+      summary: List certifications
+      responses:
+        "200":
+          description: List of certifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Certification"
+
+  # PERFORMANCE
+  /performance/goals:
+    get:
+      operationId: listGoals
+      tags: [performance]
+      summary: List performance goals
+      responses:
+        "200":
+          description: List of goals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PerformanceGoal"
+    post:
+      operationId: createGoal
+      tags: [performance]
+      summary: Create performance goal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PerformanceGoalInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceGoal"
+
+  /performance/reviews:
+    get:
+      operationId: listReviews
+      tags: [performance]
+      summary: List performance reviews
+      responses:
+        "200":
+          description: List of reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PerformanceReview"
+
+  /performance/overview:
+    get:
+      operationId: getPerformanceOverview
+      tags: [performance]
+      summary: Get performance overview
+      responses:
+        "200":
+          description: Performance overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceOverview"
+
+  # LEAVE
+  /leave/balance:
+    get:
+      operationId: getLeaveBalance
+      tags: [leave]
+      summary: Get leave balance
+      responses:
+        "200":
+          description: Leave balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveBalance"
+
+  /leave/applications:
+    get:
+      operationId: listLeaveApplications
+      tags: [leave]
+      summary: List leave applications
+      responses:
+        "200":
+          description: List of leave applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LeaveApplication"
+    post:
+      operationId: applyLeave
+      tags: [leave]
+      summary: Apply for leave
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveApplicationInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveApplication"
+
+  # ANNOUNCEMENTS
+  /announcements:
+    get:
+      operationId: listAnnouncements
+      tags: [announcements]
+      summary: List announcements
+      responses:
+        "200":
+          description: List of announcements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Announcement"
+    post:
+      operationId: createAnnouncement
+      tags: [announcements]
+      summary: Create announcement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+
+  # APPROVALS
+  /approvals:
+    get:
+      operationId: listApprovals
+      tags: [approvals]
+      summary: List all approvals
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of approvals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Approval"
+
+  /approvals/{id}/action:
+    post:
+      operationId: approvalAction
+      tags: [approvals]
+      summary: Approve or reject an approval
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalActionInput"
+      responses:
+        "200":
+          description: Action taken
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Approval"
+
+  # HELPDESK
+  /helpdesk/tickets:
+    get:
+      operationId: listTickets
+      tags: [helpdesk]
+      summary: List helpdesk tickets
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of tickets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ticket"
+    post:
+      operationId: createTicket
+      tags: [helpdesk]
+      summary: Create helpdesk ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+
+  /helpdesk/tickets/{id}:
+    get:
+      operationId: getTicket
+      tags: [helpdesk]
+      summary: Get ticket by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Ticket details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+    patch:
+      operationId: updateTicket
+      tags: [helpdesk]
+      summary: Update ticket
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+
+  /openai/conversations:
+    get:
+      operationId: listOpenaiConversations
+      tags: [openai]
+      summary: List all conversations
+      responses:
+        "200":
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenaiConversation"
+    post:
+      operationId: createOpenaiConversation
+      tags: [openai]
+      summary: Create a new conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenaiConversationInput"
+      responses:
+        "201":
+          description: Created conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiConversation"
+  /openai/conversations/{id}:
+    get:
+      operationId: getOpenaiConversation
+      tags: [openai]
+      summary: Get conversation with messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversation with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiConversationWithMessages"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiError"
+    delete:
+      operationId: deleteOpenaiConversation
+      tags: [openai]
+      summary: Delete a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiError"
+  /openai/conversations/{id}/messages:
+    get:
+      operationId: listOpenaiMessages
+      tags: [openai]
+      summary: List messages in a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenaiMessage"
+    post:
+      operationId: sendOpenaiMessage
+      tags: [openai]
+      summary: Send a text message and receive a streaming text response
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenaiMessageInput"
+      responses:
+        "200":
+          description: SSE stream of assistant text chunks
+          content:
+            text/event-stream: {}
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required: [status]
+
+    DashboardSummary:
+      type: object
+      required: [pendingApprovals, activeProgrammes, meetingsToday, complianceAlerts, learningDeadlines, tasksDue, openEscalations, utilizationPercent, deliveryRisks]
+      properties:
+        pendingApprovals:
+          type: integer
+        activeProgrammes:
+          type: integer
+        meetingsToday:
+          type: integer
+        complianceAlerts:
+          type: integer
+        learningDeadlines:
+          type: integer
+        tasksDue:
+          type: integer
+        openEscalations:
+          type: integer
+        utilizationPercent:
+          type: number
+        deliveryRisks:
+          type: integer
+
+    ActivityItem:
+      type: object
+      required: [id, type, title, description, timestamp, actor]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        timestamp:
+          type: string
+        actor:
+          type: string
+        module:
+          type: string
+
+    Meeting:
+      type: object
+      required: [id, title, startTime, endTime, organizer, platform]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        startTime:
+          type: string
+        endTime:
+          type: string
+        organizer:
+          type: string
+        platform:
+          type: string
+        attendeesCount:
+          type: integer
+        link:
+          type: ["string", "null"]
+
+    ComplianceItem:
+      type: object
+      required: [id, title, category, status, dueDate, completionPercent]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        category:
+          type: string
+        status:
+          type: string
+        dueDate:
+          type: string
+        completionPercent:
+          type: number
+        mandatory:
+          type: boolean
+
+    Employee:
+      type: object
+      required: [id, employeeId, firstName, lastName, email, department, designation, grade, location, reportingManager, status, joinDate]
+      properties:
+        id:
+          type: integer
+        employeeId:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        department:
+          type: string
+        designation:
+          type: string
+        grade:
+          type: string
+        location:
+          type: string
+        reportingManager:
+          type: string
+        status:
+          type: string
+        joinDate:
+          type: string
+        phone:
+          type: ["string", "null"]
+        skills:
+          type: array
+          items:
+            type: string
+        projectAllocation:
+          type: ["string", "null"]
+        utilizationPercent:
+          type: ["number", "null"]
+
+    EmployeeInput:
+      type: object
+      required: [employeeId, firstName, lastName, email, department, designation, grade, location, reportingManager, joinDate]
+      properties:
+        employeeId:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        department:
+          type: string
+        designation:
+          type: string
+        grade:
+          type: string
+        location:
+          type: string
+        reportingManager:
+          type: string
+        joinDate:
+          type: string
+        phone:
+          type: string
+
+    EmployeeUpdate:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        department:
+          type: string
+        designation:
+          type: string
+        grade:
+          type: string
+        location:
+          type: string
+        reportingManager:
+          type: string
+        status:
+          type: string
+        phone:
+          type: string
+
+    Project:
+      type: object
+      required: [id, name, code, client, status, startDate, endDate, programmeManager, deliveryHead, healthStatus, sprintNumber]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        code:
+          type: string
+        client:
+          type: string
+        status:
+          type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+        programmeManager:
+          type: string
+        deliveryHead:
+          type: string
+        healthStatus:
+          type: string
+        sprintNumber:
+          type: integer
+        teamSize:
+          type: integer
+        completionPercent:
+          type: number
+        description:
+          type: ["string", "null"]
+        escalations:
+          type: integer
+
+    ProjectInput:
+      type: object
+      required: [name, code, client, startDate, endDate, programmeManager, deliveryHead]
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+        client:
+          type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+        programmeManager:
+          type: string
+        deliveryHead:
+          type: string
+        description:
+          type: string
+
+    ProjectUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+        healthStatus:
+          type: string
+        completionPercent:
+          type: number
+        sprintNumber:
+          type: integer
+
+    ProjectsSummary:
+      type: object
+      required: [total, active, atRisk, onHold, completed, totalEscalations]
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        atRisk:
+          type: integer
+        onHold:
+          type: integer
+        completed:
+          type: integer
+        totalEscalations:
+          type: integer
+
+    Task:
+      type: object
+      required: [id, title, projectId, projectName, assigneeId, assigneeName, status, priority, dueDate, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        projectId:
+          type: integer
+        projectName:
+          type: string
+        assigneeId:
+          type: integer
+        assigneeName:
+          type: string
+        status:
+          type: string
+        priority:
+          type: string
+        dueDate:
+          type: string
+        createdAt:
+          type: string
+        labels:
+          type: array
+          items:
+            type: string
+
+    TaskInput:
+      type: object
+      required: [title, projectId, assigneeId, priority, dueDate]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        projectId:
+          type: integer
+        assigneeId:
+          type: integer
+        priority:
+          type: string
+        dueDate:
+          type: string
+
+    TaskUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        status:
+          type: string
+        priority:
+          type: string
+        dueDate:
+          type: string
+        assigneeId:
+          type: integer
+
+    Timesheet:
+      type: object
+      required: [id, employeeId, employeeName, weekStartDate, weekEndDate, totalHours, billableHours, status, projectEntries]
+      properties:
+        id:
+          type: integer
+        employeeId:
+          type: integer
+        employeeName:
+          type: string
+        weekStartDate:
+          type: string
+        weekEndDate:
+          type: string
+        totalHours:
+          type: number
+        billableHours:
+          type: number
+        status:
+          type: string
+        projectEntries:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimesheetEntry"
+        submittedAt:
+          type: ["string", "null"]
+
+    TimesheetEntry:
+      type: object
+      required: [projectId, projectName, hours, type]
+      properties:
+        projectId:
+          type: integer
+        projectName:
+          type: string
+        hours:
+          type: number
+        type:
+          type: string
+
+    TimesheetInput:
+      type: object
+      required: [weekStartDate, weekEndDate, projectEntries]
+      properties:
+        weekStartDate:
+          type: string
+        weekEndDate:
+          type: string
+        projectEntries:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimesheetEntry"
+
+    TimesheetUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+        projectEntries:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimesheetEntry"
+
+    Payslip:
+      type: object
+      required: [id, employeeId, month, year, grossSalary, netSalary, basicSalary, hra, specialAllowance, pf, tax, status]
+      properties:
+        id:
+          type: integer
+        employeeId:
+          type: integer
+        month:
+          type: string
+        year:
+          type: integer
+        grossSalary:
+          type: number
+        netSalary:
+          type: number
+        basicSalary:
+          type: number
+        hra:
+          type: number
+        specialAllowance:
+          type: number
+        pf:
+          type: number
+        tax:
+          type: number
+        status:
+          type: string
+        processedDate:
+          type: ["string", "null"]
+
+    PayrollOverview:
+      type: object
+      required: [currentCTC, takeHome, ytdEarnings, variablePay, nextPayrollDate, taxDeducted, pfContribution]
+      properties:
+        currentCTC:
+          type: number
+        takeHome:
+          type: number
+        ytdEarnings:
+          type: number
+        variablePay:
+          type: number
+        nextPayrollDate:
+          type: string
+        taxDeducted:
+          type: number
+        pfContribution:
+          type: number
+
+    Reimbursement:
+      type: object
+      required: [id, employeeId, category, amount, description, status, submittedDate]
+      properties:
+        id:
+          type: integer
+        employeeId:
+          type: integer
+        category:
+          type: string
+        amount:
+          type: number
+        description:
+          type: string
+        status:
+          type: string
+        submittedDate:
+          type: string
+        approvedDate:
+          type: ["string", "null"]
+
+    ReimbursementInput:
+      type: object
+      required: [category, amount, description]
+      properties:
+        category:
+          type: string
+        amount:
+          type: number
+        description:
+          type: string
+
+    Course:
+      type: object
+      required: [id, title, category, provider, duration, durationUnit, status, mandatory, completionPercent, dueDate]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        category:
+          type: string
+        provider:
+          type: string
+        duration:
+          type: number
+        durationUnit:
+          type: string
+        status:
+          type: string
+        mandatory:
+          type: boolean
+        completionPercent:
+          type: number
+        dueDate:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        creditHours:
+          type: number
+
+    LearningDashboard:
+      type: object
+      required: [totalCourses, inProgress, completed, mandatoryPending, certificationsDue, totalCreditHours, learningHoursThisMonth]
+      properties:
+        totalCourses:
+          type: integer
+        inProgress:
+          type: integer
+        completed:
+          type: integer
+        mandatoryPending:
+          type: integer
+        certificationsDue:
+          type: integer
+        totalCreditHours:
+          type: number
+        learningHoursThisMonth:
+          type: number
+
+    Certification:
+      type: object
+      required: [id, name, issuingBody, status, expiryDate, earnedDate]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        issuingBody:
+          type: string
+        status:
+          type: string
+        expiryDate:
+          type: ["string", "null"]
+        earnedDate:
+          type: ["string", "null"]
+        credlyLink:
+          type: ["string", "null"]
+
+    PerformanceGoal:
+      type: object
+      required: [id, title, category, status, targetDate, completionPercent, reviewCycle]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        category:
+          type: string
+        status:
+          type: string
+        targetDate:
+          type: string
+        completionPercent:
+          type: number
+        reviewCycle:
+          type: string
+        weightage:
+          type: number
+
+    PerformanceGoalInput:
+      type: object
+      required: [title, category, targetDate, reviewCycle]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        targetDate:
+          type: string
+        reviewCycle:
+          type: string
+        weightage:
+          type: number
+
+    PerformanceReview:
+      type: object
+      required: [id, reviewCycle, period, status, selfRating, managerRating, calibrationStatus]
+      properties:
+        id:
+          type: integer
+        reviewCycle:
+          type: string
+        period:
+          type: string
+        status:
+          type: string
+        selfRating:
+          type: ["number", "null"]
+        managerRating:
+          type: ["number", "null"]
+        calibrationStatus:
+          type: string
+        promotionReadiness:
+          type: ["string", "null"]
+
+    PerformanceOverview:
+      type: object
+      required: [currentRating, reviewCycleStatus, goalsCompleted, goalsTotal, promotionEligibility, nextReviewDate]
+      properties:
+        currentRating:
+          type: ["number", "null"]
+        reviewCycleStatus:
+          type: string
+        goalsCompleted:
+          type: integer
+        goalsTotal:
+          type: integer
+        promotionEligibility:
+          type: string
+        nextReviewDate:
+          type: string
+
+    LeaveBalance:
+      type: object
+      required: [annual, sick, casual, compensatory, maternity, paternity, totalAvailable, totalUsed]
+      properties:
+        annual:
+          type: number
+        sick:
+          type: number
+        casual:
+          type: number
+        compensatory:
+          type: number
+        maternity:
+          type: number
+        paternity:
+          type: number
+        totalAvailable:
+          type: number
+        totalUsed:
+          type: number
+
+    LeaveApplication:
+      type: object
+      required: [id, employeeId, leaveType, fromDate, toDate, days, reason, status, appliedDate]
+      properties:
+        id:
+          type: integer
+        employeeId:
+          type: integer
+        leaveType:
+          type: string
+        fromDate:
+          type: string
+        toDate:
+          type: string
+        days:
+          type: number
+        reason:
+          type: string
+        status:
+          type: string
+        appliedDate:
+          type: string
+        approvedBy:
+          type: ["string", "null"]
+        comments:
+          type: ["string", "null"]
+
+    LeaveApplicationInput:
+      type: object
+      required: [leaveType, fromDate, toDate, reason]
+      properties:
+        leaveType:
+          type: string
+        fromDate:
+          type: string
+        toDate:
+          type: string
+        reason:
+          type: string
+
+    Announcement:
+      type: object
+      required: [id, title, content, category, priority, publishedAt, author, targetAudience, pinned]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        content:
+          type: string
+        category:
+          type: string
+        priority:
+          type: string
+        publishedAt:
+          type: string
+        author:
+          type: string
+        targetAudience:
+          type: string
+        pinned:
+          type: boolean
+        imageUrl:
+          type: ["string", "null"]
+
+    AnnouncementInput:
+      type: object
+      required: [title, content, category, priority, targetAudience]
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+        category:
+          type: string
+        priority:
+          type: string
+        targetAudience:
+          type: string
+        pinned:
+          type: boolean
+
+    Approval:
+      type: object
+      required: [id, type, title, requestedBy, requestedDate, status, priority, module]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        title:
+          type: string
+        requestedBy:
+          type: string
+        requestedDate:
+          type: string
+        status:
+          type: string
+        priority:
+          type: string
+        module:
+          type: string
+        dueDate:
+          type: ["string", "null"]
+        comments:
+          type: ["string", "null"]
+
+    ApprovalActionInput:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+        comments:
+          type: string
+
+    Ticket:
+      type: object
+      required: [id, ticketNumber, title, category, subcategory, priority, status, reportedBy, assignedTo, createdAt, slaDeadline]
+      properties:
+        id:
+          type: integer
+        ticketNumber:
+          type: string
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        category:
+          type: string
+        subcategory:
+          type: string
+        priority:
+          type: string
+        status:
+          type: string
+        reportedBy:
+          type: string
+        assignedTo:
+          type: string
+        createdAt:
+          type: string
+        slaDeadline:
+          type: string
+        resolvedAt:
+          type: ["string", "null"]
+        escalated:
+          type: boolean
+
+    TicketInput:
+      type: object
+      required: [title, category, subcategory, priority]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        subcategory:
+          type: string
+        priority:
+          type: string
+
+    TicketUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+        assignedTo:
+          type: string
+        priority:
+          type: string
+        escalated:
+          type: boolean
+
+    OpenaiConversation:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - createdAt
+    OpenaiMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        role:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - conversationId
+        - role
+        - content
+        - createdAt
+    OpenaiConversationInput:
+      type: object
+      properties:
+        title:
+          type: string
+      required:
+        - title
+    OpenaiMessageInput:
+      type: object
+      properties:
+        content:
+          type: string
+      required:
+        - content
+    OpenaiVoiceMessageInput:
+      type: object
+      properties:
+        audio:
+          type: string
+          description: Base64-encoded audio data
+      required:
+        - audio
+    OpenaiConversationWithMessages:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenaiMessage"
+      required:
+        - id
+        - title
+        - createdAt
+        - messages
+    OpenaiImageInput:
+      type: object
+      properties:
+        prompt:
+          type: string
+        size:
+          type: string
+          enum: ["1024x1024", "512x512", "256x256"]
+      required:
+        - prompt
+    OpenaiImageOutput:
+      type: object
+      properties:
+        b64_json:
+          type: string
+      required:
+        - b64_json
+    OpenaiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

@@ -1,0 +1,47 @@
+# Rudlyn Nexus — Billing Model Correction: Direction for Developer
+
+**From:** Abinash Patra (Business/Product)
+**Re:** Client billing must be fixed-fee-per-employee, not hours-based. Timesheets stay, but stop feeding billing.
+
+## The business rule (read this first)
+
+Rudlyn's model is Global Employer of Record / Virtual GCC: we place a dedicated full-time employee onto a client's team. The client pays us **one fixed monthly amount per employee they've engaged with us** — agreed in the contract, tied to the employee's level/role. It does **not** change based on how many hours that employee logged that month.
+
+Timesheets still matter — clients need visibility into what their people are working on and confirmation they're actually putting in full-time hours — but timesheets are an **attendance/productivity record only**. They must have zero effect on invoice amounts.
+
+In one line: **Invoice amount = Σ (fixed monthly rate per FTE, by contracted level/role) — never a function of logged hours.**
+
+## What I checked on the live site and why this needs fixing
+
+I went through Billing & Invoices on both the client side and admin side to see how invoice amounts are currently produced.
+
+**Client side (`/client/billing`, Sarah Mitchell / Horizon Foods):** The page states a clean "Monthly Retainer: $17.3K · 8 FTEs" — that's the right framing. But the Invoice History right below it doesn't match that framing:
+
+| Invoice | Period | Subtotal |
+|---|---|---|
+| RDL-INV-2026-0209 | Feb 2026 | $17,440 |
+| RDL-INV-2026-0310 | Mar 2026 | $18,071 |
+| RDL-INV-2026-0411 | Apr 2026 | $19,524 |
+| RDL-INV-2026-0512 | May 2026 | $20,655 |
+
+If it's really a fixed monthly retainer for a constant 8 FTEs, every month's subtotal should be identical (or only change on the month headcount actually changes). Instead it climbs every single month. That climb lines up almost exactly with a *different, inconsistent* headcount number the same client's Workforce Reports page is showing for the same months (14 → 15 → 16 → 17 → 18 employees, Jan–May) — not the "8 FTEs" the retainer card claims. So whatever is generating the invoice subtotal isn't reading from a fixed per-FTE rate against the real contracted headcount; it looks like it's tracking a separate, variable dataset instead (this is the same root data-inconsistency behind BUG-02/BUG-05 in the QA audit — worth fixing both at once since they likely share a cause).
+
+**Admin side (`/admin/billing`):** "Billed (April): ₹342.6 Cr" for 8,412 employees platform-wide. I checked this against Payroll Runs' own cost figure for the same headcount (₹38.42 Cr gross payroll) — a real ~1.27x markup (what Horizon Foods' own numbers show: $2,321 billed vs $1,718 take-home per employee) would put total billing around ₹48–50 Cr, not ₹342.6 Cr. That's a ~9x gap. This isn't just a display bug — it tells me the platform-wide billing total also isn't being computed as `headcount × fixed rate`; it's coming from somewhere else entirely.
+
+**No rate card exists in the UI at all.** I checked Contracts & SOWs (`/admin/contracts`) and Salary Roster (`/admin/salaries`) — MSAs and SOWs only show lump-sum total contract values (e.g. "₹18.4 Cr" over a 3-year term), never a per-employee/per-month rate. Salary Roster only shows internal CTC (cost to us), never the billed rate we charge the client for that person. The "Generate Invoice" button on the admin Billing page doesn't open any calculation form either — I clicked it and nothing happened. So right now there's no visible, explicit formula anywhere in the product for "what do we charge this client this month" — the invoice numbers appear to just be pre-set/mock values per month rather than something actually calculated from contract data.
+
+## What to implement
+
+1. **Add a per-employee billed rate field**, set at the time an employee is assigned to a client, tied to their level (e.g. from the same L3/L4/L5/L6 structure already used for CTC benchmarks). This is the number the client actually pays monthly for that person — independent of hours.
+2. **Client invoice amount = Σ (billed rate × number of active FTEs assigned that month)**, prorated only for partial months on start/end dates. No hours, no timesheet data, anywhere in this formula.
+3. **Timesheets stay exactly as they are today** — employees log hours, clients can view/approve them (`/client/approvals`, Timesheet Approvals) — but decouple this completely from invoice generation. If timesheet data currently touches the billing calculation anywhere, remove that dependency.
+4. **Fix "Generate Invoice"** so it actually runs this formula against the client's current active roster and produces a real, itemized invoice (one line per employee or per level, at minimum) rather than a static number.
+5. **Reconcile the admin-side "Billed (April) ₹342.6 Cr" and the client-side retainer figures** against this new formula once it's in place — both should trace back to the same headcount × rate source of truth. This will also resolve the pre-existing "numbers don't match themselves" findings already sent over in the QA audit (BUG-02, BUG-05), so it's efficient to do this alongside those fixes rather than separately.
+6. **Contracts & SOWs should show the agreed rate structure** (rate per level, or a rate table), not just a lump-sum total — so client and admin users can both see what's driving their monthly bill.
+
+## What "done" looks like
+
+- Pick any client, any month: invoice amount = (their active FTE count that month) × (each FTE's contracted rate), and it matches what Contracts & SOWs says was agreed.
+- Adding or removing an FTE changes the next invoice by exactly that FTE's rate (prorated if mid-month). Nothing else moves the number.
+- An employee logging 30 hours one week and 50 the next has zero effect on what the client is billed.
+- Timesheet data is still fully visible and approvable by the client, clearly separated from — and explicitly not linked to — the billing screens.

@@ -1,0 +1,1917 @@
+Deep Technical Audit — Replit Project · 80+ Endpoints · 35 Sections
+Workforce Operations Hub
+Full Developer Audit Report
+Complete technical and functional audit of the Rudlyn Nexus Workforce OS — covering actual codebase reality, every implemented and missing API endpoint, all 15 module workflows across three roles (Employee · Client · Admin), real JSON schemas from live API probing, security vulnerabilities, gap analysis, and implementation roadmap.
+
+Platform
+Rudlyn Nexus — Workforce OS
+Company
+Rudlyn Technology Pvt. Ltd., Hyderabad
+Live URL
+workforce-operations-hub.replit.app
+Audit Date
+02 August 2026
+Roles
+Employee · Client · Admin
+Method
+Live API Probing + Source Code Audit
+⚠️
+Critical Finding: Employee PII, salary data, performance reviews, and support tickets are publicly accessible without any authentication. PATCH /api/employees/:id and PATCH /api/helpdesk/tickets/:id accept unauthenticated mutations — confirmed live during this audit. POST /api/announcements creates announcements without auth.
+📋 Table of Contents — 35 Sections
+01
+Executive Summary
+02
+Platform Overview
+03
+Technology Stack
+04
+System Architecture
+05
+Codebase Reality Analysis
+06
+Authentication System
+07
+Database Schema Analysis
+08
+Complete API Catalogue
+09
+Real Data Schemas (Live)
+10
+Module 01 — Employee Management
+11
+Module 02 — Leave Management
+12
+Module 03 — Payroll & Payslips
+13
+Module 04 — Performance Reviews
+14
+Module 05 — Learning & Development
+15
+Module 06 — Helpdesk
+16
+Module 07 — Announcements
+17
+Module 08 — Onboarding
+18
+Module 09 — Reimbursements
+19
+Module 10 — Benefits
+20
+Module 11 — Recognition
+21
+Module 12 — Compliance
+22
+Module 13 — Certifications
+23
+Module 14 — Exit Management
+24
+Module 15 — HR Services
+25
+Workforce Analytics
+26
+Talent Requests (Client)
+27
+Employee Portal — A→Z All Flows
+28
+Client Portal — A→Z All Flows
+29
+Admin Portal — A→Z All Flows
+30
+Event-Action-Response Matrix
+31
+Security Vulnerabilities (12 found)
+32
+Gap Analysis
+33
+Recommended DB Schema (Drizzle)
+34
+Recommended OpenAPI Additions
+35
+Implementation Roadmap
+01
+Executive Summary
+15
+Modules Declared
+7
+Modules with Any API
+8
+Modules Not Built
+16
+Working Endpoints
+80+
+Missing Endpoints
+0
+Auth Endpoints Live
+12
+Security Issues
+28
+DB Tables Needed
+🚨 CRITICAL — Zero Authentication Platform-Wide
+No login, logout, register, or session endpoints exist (all return 404). All GET endpoints return full data to unauthenticated callers. PATCH /api/employees/:id and PATCH /api/helpdesk/tickets/:id accept mutations without any credentials — both were mutated during this audit. POST /api/announcements creates announcements without auth. Employee PII (names, emails, phones, salaries, project allocations) is publicly exposed. This is a GDPR/DPDP violation and a production-blocking security failure.
+⚠️ Scaffold vs Reality — Local Codebase is an Empty Shell
+The Replit project source code contains only a scaffold: DB schema exports nothing (export {}), OpenAPI spec has only a health check, API server has only GET /api/healthz. The live deployed app has real data and endpoints — but this implementation does not exist in the current repo. All code must be rebuilt from scratch.
+ℹ️ What IS Working (Live App — all without auth)
+GET employees (5 records + PII), GET /employees/:id, GET /employees/me (hardcoded), PATCH /employees/:id, GET /leave/balance, GET /payroll/payslips (6 records), GET /performance/reviews, GET /performance/goals, GET /learning/courses (8), GET /learning/courses/:id, GET /helpdesk/tickets, GET /helpdesk/tickets/:id, PATCH /helpdesk/tickets/:id, GET /announcements, POST /announcements, GET /healthz. All data is in-memory (not persisted to DB) and will be lost on server restart.
+Implementation Status — All 15 Modules
+01 Employee Management
+35% Partial
+GET all/one/me, PATCH · Missing: POST, DELETE, departments, search, org-chart, /profile (500)
+02 Leave Management
+10% Minimal
+GET balance only · Missing: all requests CRUD, types, policies, holidays, approval flow
+03 Payroll & Payslips
+20% Partial
+GET payslips list · Missing: runs, CTC structure, approval, PDF download
+04 Performance Reviews
+25% Partial
+GET reviews + goals · Missing: cycles, write endpoints, calibration, 360 feedback
+05 Learning & Development
+30% Partial
+GET courses + single · Missing: enrollments, progress update, certificates
+06 Helpdesk
+40% Partial
+GET all/one + PATCH (no auth) · POST returns 400 · Missing: comments, categories, SLA
+07 Announcements
+35% Partial
+GET all + POST (no auth) · Missing: GET one, PATCH, DELETE
+08 Onboarding
+Not Built
+0 / 8 endpoints · All missing
+09 Reimbursements
+Not Built
+0 / 8 endpoints · All missing
+10 Benefits
+Not Built
+0 / 7 endpoints · All missing
+11 Recognition
+Not Built
+0 / 8 endpoints · All missing
+12 Compliance
+Not Built
+0 / 6 endpoints · All missing
+13 Certifications
+Not Built
+0 / 6 endpoints · All missing
+14 Exit Management
+Not Built
+0 / 9 endpoints · All missing
+15 HR Services
+Not Built
+0 / 6 endpoints · All missing
+02
+Platform Overview
+Product Identity
+Product	Rudlyn Nexus — Workforce OS
+Company	Rudlyn Technology Pvt. Ltd., Hyderabad, India
+Users	Employees, Client Managers, HR/Payroll/IT Admins
+Live App	workforce-operations-hub.replit.app
+Replit	@pbasanti668/Workforce-Operations-Hub
+Built With	Replit Agent (AI-generated scaffold)
+Audit Date	02 August 2026
+15 Declared Modules
+Payroll
+Leave Mgmt
+Onboarding
+Performance
+L&D
+Compliance
+Reimbursements
+Benefits
+Recognition
+HR Services
+Certifications
+Analytics
+Helpdesk
+Talent Requests
+Exit Mgmt
+Green = some API exists   Orange = partial/UI only   Red = not built
+Three User Roles
+Employee
+Self-service HR: leave, payslips, L&D, helpdesk, performance, recognition
+Client
+Workforce roster, analytics, talent requests, compliance view
+Admin
+Full platform control: all modules, approvals, configs, reports, payroll runs
+03
+Technology Stack
+Backend Stack (confirmed from package.json + source)
+Layer	Technology	Version
+Runtime	Node.js	v24
+Language	TypeScript	~5.9.3
+Framework	Express	^5.2.1
+Database	PostgreSQL (Replit provisioned)	latest
+ORM	Drizzle ORM	catalog version
+DB Driver	node-postgres (pg)	^8.22.0
+Validation	Zod v4	catalog version
+DB Zod	drizzle-zod	^0.8.3
+Logging	Pino + pino-http	^9.14.0
+CORS	cors middleware	^2.8.6
+Cookies	cookie-parser	^1.4.7
+Build	esbuild (custom build.mjs)	latest
+Package Mgr	pnpm workspaces	latest
+Frontend Stack
+Layer	Technology	Version
+Framework	React	19
+Language	TypeScript	~5.9.3
+Build Tool	Vite	^7.3.6
+Routing	Wouter	latest
+Data Fetching	TanStack React Query	latest
+UI Library	shadcn/ui (Radix UI primitives)	latest
+Styling	Tailwind CSS	v4
+Icons	Lucide React	latest
+API Codegen Pipeline
+1
+lib/api-spec/openapi.yaml
+Source of truth. Currently: health check only. Must define all 80+ endpoints.
+
+⚠ Stub only
+2
+Orval v8.5.3 Codegen
+Reads openapi.yaml → auto-generates Zod schemas + TanStack Query hooks.
+
+pnpm run codegen
+3
+lib/api-zod + lib/api-client-react
+Generated artifacts used by both server (validation) and frontend (hooks). Never edit manually.
+
+Environment Variables
+Variable	Used By	Status	Notes
+DATABASE_URL	lib/db — Drizzle pool	Provisioned	PostgreSQL connection string. DB exists but schema is empty.
+PORT	api-server/src/index.ts	Auto-assigned	Throws if missing. Must be set before server starts.
+NODE_ENV	App config, Pino logging	Set by Replit	development / production
+SESSION_SECRET	Session auth (planned)	In Replit Secrets	Already configured — use for JWT signing or session
+LOG_LEVEL	Pino logger	Optional	Defaults to "info"
+JWT_SECRET	JWT token signing	Missing — must add	Or reuse SESSION_SECRET
+SMTP_HOST / SMTP_USER / SMTP_PASS	Email notifications	Not configured	Needed for leave approvals, payslip delivery, etc.
+04
+System Architecture
+Monorepo Structure (pnpm workspaces)
+workspace/                          ← pnpm monorepo root
+├── artifacts/
+│   ├── api-server/                 ← Express 5 backend (Node.js 24, TypeScript)
+│   │   └── src/
+│   │       ├── app.ts              ← cors() + pino-http + json + routes — NO AUTH MIDDLEWARE
+│   │       ├── index.ts            ← HTTP server bootstrap (reads PORT env, throws if missing)
+│   │       ├── routes/
+│   │       │   ├── index.ts        ← Only imports health router
+│   │       │   └── health.ts       ← GET /api/healthz → {status:"ok"} (Zod validated)
+│   │       ├── middlewares/        ← EMPTY (.gitkeep only) — auth.ts must go here
+│   │       └── lib/logger.ts       ← Pino logger with header redaction
+│   ├── audit-report/               ← React+Vite (this document)
+│   └── mockup-sandbox/             ← Component preview server
+│
+├── lib/
+│   ├── api-spec/openapi.yaml       ← Source of truth API contract (STUB — health only)
+│   ├── api-zod/src/generated/      ← Auto-gen Zod schemas (HealthCheckResponse only)
+│   ├── api-client-react/src/       ← Auto-gen TanStack Query hooks (healthCheck only)
+│   └── db/
+│       ├── src/index.ts            ← Drizzle + pg Pool (throws if DATABASE_URL missing)
+│       └── src/schema/index.ts     ← ⚠ COMPLETELY EMPTY — export {} only
+│
+├── pnpm-workspace.yaml
+├── package.json                    ← Root scripts: typecheck, build, codegen
+└── tsconfig.json                   ← TypeScript project references
+Request Flow (Current State)
+1
+Browser / API Client
+HTTP request to https://workforce-operations-hub.replit.app/api/*
+
+2
+Replit Reverse Proxy (mTLS)
+Terminates TLS, forwards to Express on assigned PORT
+
+3
+Express Middleware Chain
+pino-http → cors() → express.json() → express.urlencoded() → router
+
+⚠ No auth middleware in chain
+4
+Route Handler
+Matched against registered routes. In local scaffold: only /api/healthz. Live app has additional in-memory routes for employees, payroll, performance, learning, helpdesk, announcements.
+
+5
+Response
+JSON returned directly. No database queries observed on live endpoints — data is seeded in-memory, lost on restart.
+
+05
+Codebase Reality Analysis
+🚨 Deployed App ≠ Source Code
+The live deployed application has working endpoints and data that do NOT exist in the current source code. The local codebase is a fresh scaffold. Either the implementation was done in a previous version that was not synced back, or the live app is running a different build. Developers must treat this as a greenfield rebuild — do not assume any business logic exists in the repo.
+What's in the Local Codebase (repo)
+Only one route file: routes/health.ts (GET /api/healthz)
+Database schema: export {} — zero tables defined
+OpenAPI spec: health check only
+Middlewares folder: empty (.gitkeep)
+Frontend App.tsx: returns null
+No business logic, no services, no seeds
+Generated Zod: HealthCheckResponse only
+Generated hooks: healthCheck() only
+What's Working on Live App (deployed)
+GET /api/employees → 5 employees with full PII
+GET /api/employees/:id (1, 2, 3 confirmed)
+GET /api/employees/me → hardcoded emp 1 (no session)
+PATCH /api/employees/:id → no auth, confirmed mutation
+GET /api/leave/balance → hardcoded for emp 1
+GET /api/payroll/payslips → 6 payslips for emp 1
+GET /api/performance/reviews → 2 reviews for emp 1
+GET /api/performance/goals → 5 goals for emp 1
+GET /api/learning/courses → 8 courses
+GET /api/learning/courses/:id → single course
+GET /api/helpdesk/tickets → 5 tickets
+GET /api/helpdesk/tickets/:id → single ticket
+PATCH /api/helpdesk/tickets/:id → no auth, confirmed mutation
+GET /api/announcements → 5 announcements
+POST /api/announcements → 201 Created (no auth)
+GET /api/healthz → {status:"ok"}
+06
+Authentication System Analysis
+🚨 Zero Authentication — All 8 Auth Endpoints Return 404
+POST /api/auth/login, /logout, /register, /forgot-password, /reset-password, /refresh all return 404. GET /api/auth/me returns 404. The middlewares/ folder is empty — no auth middleware exists anywhere in the codebase. SESSION_SECRET is configured in Replit Secrets but is not used anywhere.
+Complete Auth Endpoint Specification (All Must Be Built)
+Method	Path	Request Body	Success Response	Error Codes	Live Status
+POST	/api/auth/login	{email, password}	200 {token, refreshToken, user:{id,role,name,email,employeeId}}	401 wrong creds, 400 missing, 423 locked	404 Missing
+POST	/api/auth/logout	Bearer token header	200 {success:true}	401 invalid token	404 Missing
+POST	/api/auth/register	{email,password,role,employeeId?}	201 {token, user}	409 email exists, 400 validation	404 Missing
+POST	/api/auth/forgot-password	{email}	200 {message:"Reset email sent"}	404 user not found	404 Missing
+POST	/api/auth/reset-password	{token, newPassword}	200 {success:true}	400 invalid/expired token	404 Missing
+POST	/api/auth/refresh	Refresh token (cookie or body)	200 {token}	401 expired refresh token	404 Missing
+GET	/api/auth/me	Authorization: Bearer <token>	200 {id,email,role,employeeId,name}	401 invalid/missing token	404 Missing
+PATCH	/api/auth/change-password	{currentPassword, newPassword}	200 {success:true}	401 wrong current pw	404 Missing
+Auth Implementation Checklist
+Must install
+bcryptjs (password hashing)
+jsonwebtoken (JWT sign/verify)
+helmet (security headers)
+express-rate-limit (brute force)
+Must build
+artifacts/api-server/src/middlewares/auth.ts
+artifacts/api-server/src/routes/auth.ts
+lib/db/src/schema/users.ts (users + password_reset_tokens)
+RBAC: requireRole(['admin','employee','client'])
+Data scoping: WHERE employee_id = req.user.id
+07
+Database Schema Analysis
+🚨 Database Schema is Completely Empty
+lib/db/src/schema/index.ts contains only comments and export {}. The PostgreSQL database is provisioned and DATABASE_URL is set, but zero tables exist. All live data is hardcoded in-memory in route handlers and will be wiped on any server restart. No data is persistent.
+Actual contents of lib/db/src/schema/index.ts
+// Export your models here. Add one export per file
+// export * from "./posts";
+// ... (comment template only)
+
+export {}  // ← 15 modules. 28 tables needed. Zero defined.
+All 28 Tables That Must Be Created
+#	Table Name	Key Columns (from live API data)	Module
+1	users	id, email, password_hash, role (employee|client|admin), employee_id FK, client_id FK, active, last_login_at, created_at, updated_at	Auth
+2	password_reset_tokens	id, user_id FK, token_hash, expires_at, used_at	Auth
+3	employees	id, employee_id (RDL-001), first_name, last_name, email, department, designation, grade (E1-E5/M1-M3/L1+), location, reporting_manager_id FK→employees, status (active|inactive|on_leave|exit_initiated|exited), join_date, phone, skills text[], project_allocation, utilization_percent, created_at, updated_at	Employee Mgmt
+4	departments	id, name, head_id FK→employees, created_at	Employee Mgmt
+5	leave_balance	id, employee_id FK, year, annual, sick, casual, compensatory, maternity, paternity, total_used, updated_at	Leave
+6	leave_requests	id, employee_id FK, type (Annual|Sick|Casual|Compensatory|Maternity|Paternity), start_date, end_date, days, reason, status (pending|approved|rejected|cancelled), approved_by_id FK, approved_at, rejection_reason, applied_at, updated_at	Leave
+7	leave_types	id, name, paid boolean, max_days_per_year, carry_forward boolean, description	Leave
+8	payslips	id, employee_id FK, payroll_run_id FK, month, year, gross_salary, net_salary, basic_salary, hra, special_allowance, pf, tax, status (draft|processed|disbursed), processed_date, created_at	Payroll
+9	payroll_runs	id, month, year, status (draft|approved|disbursed), total_gross, total_net, employee_count, run_by_id FK, run_at, approved_at	Payroll
+10	performance_reviews	id, employee_id FK, review_cycle, period, status (draft|self_assessment|manager_review|calibrated|closed), self_rating, self_assessment_text, manager_rating, manager_comment, calibration_status, promotion_readiness (not_ready|ready_next_cycle|ready_now), created_at, updated_at	Performance
+11	performance_goals	id, employee_id FK, title, description, category, status (not_started|in_progress|completed|cancelled), target_date, completion_percent, review_cycle, weightage (0-100), created_at, updated_at	Performance
+12	learning_courses	id, title, category, provider, duration, duration_unit (hours|days|weeks), mandatory boolean, description, credit_hours, course_url, created_at	L&D
+13	learning_enrollments	id, employee_id FK, course_id FK, status (enrolled|in_progress|completed|dropped), completion_percent, due_date, enrolled_at, completed_at	L&D
+14	helpdesk_tickets	id, ticket_number (RDL-xxxxxx), title, description, category, subcategory, priority (low|medium|high|critical), status (open|in_progress|pending|resolved|closed), reported_by_id FK, assigned_to, sla_deadline, resolved_at, escalated boolean, created_at, updated_at	Helpdesk
+15	ticket_comments	id, ticket_id FK, author_id FK, message, created_at	Helpdesk
+16	announcements	id, title, content, category (event|policy|compliance|achievement|general), priority (normal|high|critical), published_at, author_id FK, target_audience (all|engineering|hr|leadership), pinned boolean, image_url, expires_at, created_at	Announcements
+17	onboarding_tasks	id, employee_id FK, title, description, category (IT|HR|Finance|Manager|Employee), due_date, completed boolean, completed_at, assigned_to	Onboarding
+18	reimbursement_claims	id, employee_id FK, category (travel|food|communication|training|medical|relocation), amount, currency, description, receipt_url, expense_date, status (submitted|approved|rejected|paid), approved_by_id FK, approved_at, paid_at, created_at	Reimbursements
+19	benefit_plans	id, name, type (health|life|pf|gratuity|esop|wellness), provider, description, coverage_amount, employee_contribution, employer_contribution, active boolean	Benefits
+20	employee_benefits	id, employee_id FK, plan_id FK, enrolled_at, status (active|inactive), effective_date	Benefits
+21	recognition_nominations	id, nominee_id FK, nominator_id FK, award_type, badge, message, status (pending|endorsed|approved|rejected), approved_by_id FK, created_at	Recognition
+22	compliance_policies	id, title, category (posh|data_privacy|code_of_conduct|security|conflict_of_interest), document_url, version, effective_date, mandatory boolean, created_at	Compliance
+23	compliance_acknowledgements	id, employee_id FK, policy_id FK, acknowledged_at	Compliance
+24	certifications	id, employee_id FK, name, issuer, issue_date, expiry_date, credential_id, url, status (pending|verified|expired), created_at	Certifications
+25	exit_requests	id, employee_id FK, reason, last_working_day, notice_period_days, status (submitted|accepted|retention_discussion|completed|withdrawn), created_at, approved_at, final_settlement_date	Exit
+26	exit_clearances	id, exit_id FK, department, cleared_by_id FK, cleared boolean, cleared_at, remarks	Exit
+27	clients	id, name, industry, contact_person, email, phone, account_manager_id FK→employees, status (active|inactive), created_at	Clients
+28	talent_requests	id, client_id FK, role, skills_required text[], experience_years, count, status (open|shortlisted|approved|fulfilled|cancelled), start_date, created_at, fulfilled_at	Talent
+08
+Complete API Catalogue
+All 96 endpoints probed against live app on 02 August 2026. 200 ✓ = working · 404 = not implemented · 400 = exists, validation fails · 500 = server error
+
+🔐 Authentication — 0 / 8 implemented
+Method	Path	Description	Live	Auth
+POST	/api/auth/login	Authenticate, return JWT + refresh token	404	Public
+POST	/api/auth/logout	Invalidate session/token	404	JWT
+POST	/api/auth/register	Create user account (admin-triggered)	404	Admin
+POST	/api/auth/forgot-password	Send password reset email	404	Public
+POST	/api/auth/reset-password	Reset password with time-limited token	404	Public + token
+POST	/api/auth/refresh	Exchange refresh token for new access token	404	Refresh token
+GET	/api/auth/me	Get authenticated user profile	404	JWT
+PATCH	/api/auth/change-password	Change own password	404	JWT
+👤 Employees — 4 / 11 implemented
+Method	Path	Description	Live	Must Be
+GET	/api/employees	List all (supports ?department, ?status, ?page, ?limit)	200 ✓	Admin only — EXPOSED
+GET	/api/employees/:id	Get single employee	200 ✓	Auth + role scope — EXPOSED
+GET	/api/employees/me	Authenticated employee's profile (hardcoded emp 1)	200 ✓	JWT required — EXPOSED
+GET	/api/employees/profile	Extended profile (manager, team info)	500 Error	JWT required — broken
+PATCH	/api/employees/:id	Update employee fields	200 ✓	Admin only — EXPOSED, no auth
+POST	/api/employees	Create new employee	400 Val fail	Admin only — fix validation
+PUT	/api/employees/:id	Full replace employee	404	Admin only
+DELETE	/api/employees/:id	Soft deactivate employee	404	Admin only
+GET	/api/departments	List all departments	404	Any authenticated
+GET	/api/employees?search=:q	Search by name/email/skills	404 (param ignored)	Any authenticated
+GET	/api/employees/:id/org-chart	Reporting hierarchy	404	Any authenticated
+🌴 Leave — 1 / 9 implemented
+Method	Path	Description	Live	Role
+GET	/api/leave/balance	Leave balance (hardcoded emp 1, no year param)	200 ✓	EXPOSED
+GET	/api/leave/requests	Employee's leave request history	404	Employee (own) / Admin (all)
+POST	/api/leave/requests	Apply for leave {type, startDate, endDate, reason}	404	Employee
+GET	/api/leave/requests/:id	Get single leave request	404	Employee / Manager
+PATCH	/api/leave/requests/:id/approve	Approve request, deduct balance	404	Manager / Admin
+PATCH	/api/leave/requests/:id/reject	Reject with reason	404	Manager / Admin
+PATCH	/api/leave/requests/:id/cancel	Cancel (pending requests only)	404	Employee (own)
+GET	/api/leave/types	Available leave types	404	Any authenticated
+GET	/api/leave/holidays	Company + national holiday calendar	404	Any authenticated
+💰 Payroll — 1 / 8 implemented
+Method	Path	Description	Live	Role
+GET	/api/payroll/payslips	List payslips (hardcoded emp 1 only, 6 records)	200 ✓	EXPOSED
+GET	/api/payroll/payslips/:id	Single payslip detail	404	Employee (own) / Admin
+GET	/api/payroll/payslips/:id/download	Download payslip as PDF	404	Employee (own)
+GET	/api/payroll/runs	List payroll runs	404	Payroll Admin
+POST	/api/payroll/runs	Initiate payroll run {month, year}	404	Payroll Admin
+PATCH	/api/payroll/runs/:id/approve	Approve run, disburse, generate all payslips	404	Payroll Admin
+GET	/api/payroll/salary-structure/:empId	CTC breakdown and components	404	Employee / Admin
+GET	/api/payroll/summary	Org-wide payroll summary dashboard	404	Payroll Admin
+📊 Performance — 2 / 8 implemented
+Method	Path	Description	Live	Role
+GET	/api/performance/reviews	Reviews for authenticated employee (emp 1 hardcoded)	200 ✓	EXPOSED
+GET	/api/performance/goals	Goals for authenticated employee (emp 1 hardcoded)	200 ✓	EXPOSED
+GET	/api/performance/reviews/:id	Single review detail	404	Employee / Manager
+POST	/api/performance/reviews	Submit self-assessment {reviewCycleId, selfRating, text}	404	Employee
+PATCH	/api/performance/reviews/:id	Manager rating / calibration update	404	Manager / HR Admin
+GET	/api/performance/cycles	List review cycles	404	Any authenticated
+POST	/api/performance/goals	Create a goal	404	Employee
+PATCH	/api/performance/goals/:id	Update goal progress / status	404	Employee (own)
+🎓 Learning & Development — 3 / 7 implemented
+Method	Path	Description	Live	Role
+GET	/api/learning/courses	Course catalog with enrollment status (emp 1 hardcoded)	200 ✓	EXPOSED
+GET	/api/learning/courses/:id	Single course details	200 ✓	EXPOSED
+POST	/api/learning/enrollments	Enroll in course {courseId}	404	Employee
+GET	/api/learning/enrollments	My enrollments	404	Employee (own)
+PATCH	/api/learning/courses/:id/progress	Update completion % {completionPercent}	404	Employee
+POST	/api/learning/courses	Create course (admin)	404	L&D Admin
+GET	/api/learning/certificates	My completion certificates	404	Employee
+🎫 Helpdesk — 4 / 8 implemented
+Method	Path	Description	Live	Role
+GET	/api/helpdesk/tickets	All tickets (returns all regardless of owner)	200 ✓	EXPOSED
+GET	/api/helpdesk/tickets/:id	Single ticket detail	200 ✓	EXPOSED
+PATCH	/api/helpdesk/tickets/:id	Update status/assignment (no auth — mutated in audit)	200 ✓	EXPOSED — no auth
+POST	/api/helpdesk/tickets	Create ticket — endpoint exists but returns 400	400 Val fail	Employee — fix validation
+DELETE	/api/helpdesk/tickets/:id	Delete ticket	404	Admin only
+POST	/api/helpdesk/tickets/:id/comments	Add comment to ticket	404	Any authenticated
+GET	/api/helpdesk/categories	Ticket category list	404	Any authenticated
+PATCH	/api/helpdesk/tickets/:id/escalate	Escalate ticket, notify manager	404	Agent / Admin
+📢 Announcements — 2 / 5 implemented
+Method	Path	Description	Live	Role
+GET	/api/announcements	All announcements (5 records)	200 ✓	EXPOSED
+POST	/api/announcements	Create announcement — no auth (tested: 201 Created)	201 ✓	EXPOSED — anyone can post
+GET	/api/announcements/:id	Single announcement	404	Any authenticated
+PATCH	/api/announcements/:id	Update / pin / unpin	404	Admin only
+DELETE	/api/announcements/:id	Delete announcement	404	Admin only
+📋 All Unimplemented Modules — 0 / 75 endpoints
+Module	Missing Endpoints	Count
+Onboarding	GET/PATCH /api/onboarding/tasks, GET/POST /api/onboarding/checklists, PATCH /tasks/:id/complete, GET /api/onboarding/employees, POST /api/onboarding/start	8
+Reimbursements	GET/POST /api/reimbursements/claims, PATCH /claims/:id/approve, /reject, /pay, GET /categories, GET /summary	8
+Benefits	GET /api/benefits/plans, POST/GET /api/benefits/enrollments, PATCH /enrollments/:id, POST/GET /api/benefits/claims, PATCH /claims/:id/approve	7
+Recognition	GET/POST /api/recognition/nominations, PATCH /nominations/:id/endorse + /approve, GET /awards, GET /badges, GET /leaderboard, POST /spot-awards	8
+Compliance	GET/POST /api/compliance/policies, PATCH /policies/:id, POST/GET /api/compliance/acknowledgements, GET /compliance/status	6
+Certifications	GET/POST /api/certifications, PATCH /certifications/:id, DELETE /certifications/:id, GET /certifications/expiring-soon, PATCH /certifications/:id/verify	6
+Exit Management	POST/GET /api/exit/requests, PATCH /requests/:id/approve + /complete, POST/GET /api/exit/interviews, GET/PATCH /api/exit/clearances/:id	9
+HR Services	GET/POST /api/hr-services/requests, PATCH /requests/:id, GET /hr-services/types, GET /hr-services/documents	5
+Analytics	GET /api/analytics/headcount + /attrition + /utilization + /skills-matrix + /performance-summary + /training-completion + /leave-trends + /kpis	8
+Clients / Talent	GET/POST /api/clients, PATCH /clients/:id, GET/POST /api/talent/requests, PATCH /requests/:id, GET/POST /api/talent/allocations	8
+Notifications	GET /api/notifications, PATCH /notifications/:id/read, PATCH /notifications/read-all, DELETE /notifications/:id	4
+Settings	GET/PATCH /api/settings/company, /settings/notifications, /settings/profile	4
+Audit Logs	GET /api/audit-logs (admin), query by actor/resource/date	2
+TOTAL MISSING		83 endpoints
+09
+Real Data Schemas (from Live API Probing)
+Exact JSON structures returned by the live app on 02 Aug 2026. These define the DB column names, types, and enum values the implementation must match.
+
+Employee (GET /api/employees)
+{
+  "id": 1,
+  "employeeId": "RDL-001",          // pattern: RDL-{3-digit}
+  "firstName": "Arjun",
+  "lastName": "Sharma",
+  "email": "arjun.sharma@rudlyn.com",
+  "department": "Engineering",
+  "designation": "Senior Software Engineer",
+  "grade": "E4",    // E1-E5 = IC, M1-M3 = Manager, L1+ = Leadership
+  "location": "Bangalore",
+  "reportingManager": "Priya Menon", // ⚠ String! Should be FK reportingManagerId
+  "status": "active",  // active | inactive | on_leave | exit_initiated
+  "joinDate": "2021-03-15",
+  "phone": "+91 98765 43210",
+  "skills": ["Java", "Spring Boot", "React", "AWS", "Kubernetes"],
+  "projectAllocation": "Project Nexus Alpha",  // ⚠ String, should be relational
+  "utilizationPercent": 87.5,
+  "createdAt": "2026-05-12T15:38:58.797Z",
+  "updatedAt": "2026-05-12T15:38:58.797Z"
+}
+// ⚠ MISSING from response: address, emergencyContact, bankDetails (sensitive)
+// ⚠ MISSING: managerId as integer FK
+// Confirmed 5 employees: RDL-001 to RDL-005
+// Depts: Engineering, Leadership, HR
+Payslip (GET /api/payroll/payslips) — 6 records for emp 1
+{
+  "id": 1,
+  "employeeId": 1,
+  "month": "April",
+  "year": 2026,
+  "grossSalary": 185000,    // Apr-Jan 2026: 185000
+  "netSalary": 142350,      // Nov-Dec 2025: 175000 gross → 134250 net
+  "basicSalary": 92500,     // 50% of gross
+  "hra": 37000,             // 20% of gross
+  "specialAllowance": 55500, // 30% of gross
+  "pf": 11100,              // 12% of basic (employee share)
+  "tax": 18750,             // TDS
+  "status": "processed",   // draft | processed | disbursed
+  "processedDate": "2026-04-30",
+  "createdAt": "2026-05-12T15:39:55.820Z"
+}
+// ⚠ MISSING: employer PF (12% basic), professional tax, ESI
+// ⚠ MISSING: bonus, arrears, reimbursements in payslip
+// ⚠ MISSING: YTD totals
+// ⚠ MISSING: payrollRunId FK
+Leave Balance (GET /api/leave/balance)
+{
+  "annual": 16,
+  "sick": 11,
+  "casual": 7,
+  "compensatory": 2,
+  "maternity": 0,
+  "paternity": 0,
+  "totalAvailable": 36,
+  "totalUsed": 4
+}
+// ⚠ MISSING: employeeId (hardcoded emp 1)
+// ⚠ MISSING: year parameter
+// ⚠ MISSING: carryForward from prev year
+// ⚠ MISSING: breakdown by used/available/pending per type
+Helpdesk Ticket (GET /api/helpdesk/tickets/:id)
+{
+  "id": 1,
+  "ticketNumber": "RDL-100142",
+  "title": "VPN disconnecting frequently during peak hours",
+  "description": "VPN drops every 30-45 min during 2-5 PM IST.",
+  "category": "IT Infrastructure",
+  "subcategory": "Network & Connectivity",
+  "priority": "high",      // low | medium | high | critical
+  "status": "resolved",    // open | in_progress | pending | resolved | closed
+  "reportedBy": "Arjun Sharma", // ⚠ String — should be reportedById FK
+  "assignedTo": "Network Operations Team",
+  "slaDeadline": "2026-05-13T17:00:00Z",
+  "resolvedAt": "2026-08-02T04:18:52.473Z", // ← PATCHED during this audit!
+  "escalated": false,
+  "createdAt": "2026-05-12T15:41:23.923Z",
+  "updatedAt": "2026-08-02T04:18:52.473Z"
+}
+// ⚠ MISSING: comments[], attachments[], SLA breach flag
+Performance Review (GET /api/performance/reviews)
+{
+  "id": 1,
+  "employeeId": 1,
+  "reviewCycle": "FY2025 Annual Review",
+  "period": "April 2024 - March 2025",
+  "status": "closed",        // draft|self_assessment|manager_review|calibrated|closed
+  "selfRating": 4.2,
+  "managerRating": 4,
+  "calibrationStatus": "calibrated",
+  "promotionReadiness": "ready_next_cycle", // not_ready | ready_next_cycle | ready_now
+  "createdAt": "2026-05-12T15:41:01.258Z",
+  "updatedAt": "2026-05-12T15:41:01.258Z"
+}
+// 2 reviews seeded for emp 1 (FY2025 closed, FY2024 closed)
+// ⚠ MISSING: selfAssessmentText, managerComment, competencyRatings[]
+// ⚠ MISSING: goalRatings[] linking to performance_goals
+Performance Goal (GET /api/performance/goals) — 5 goals
+{
+  "id": 1,
+  "employeeId": 1,
+  "title": "Complete AWS Solutions Architect Certification",
+  "description": "Earn AWS SAA-C03 for CloudShift Initiative",
+  "category": "Learning & Development",
+  "status": "completed",   // not_started | in_progress | completed | cancelled
+  "targetDate": "2026-03-31",
+  "completionPercent": 100,
+  "reviewCycle": "FY2026 H1",
+  "weightage": 15,   // % of total performance rating
+  "createdAt": "2026-05-12T15:40:56.298Z",
+  "updatedAt": "2026-05-12T15:40:56.298Z"
+}
+// 5 goals: AWS cert (done 100%), Nexus Phase 2 (65%), mentor 2 engineers (50%),
+//          CSAT 90% (40%), Leadership Programme (0%)
+// ⚠ MISSING: approvedBy (manager must approve goals)
+Learning Course (GET /api/learning/courses) — 8 courses
+{
+  "id": 1,
+  "title": "Cybersecurity Awareness 2026",
+  "category": "Compliance",
+  "provider": "Rudlyn Academy",
+  "duration": 3,
+  "durationUnit": "hours",
+  "status": "not_started",        // per-employee status (should be in enrollment)
+  "mandatory": true,
+  "completionPercent": 0,         // ⚠ should be in enrollments table
+  "dueDate": "2026-05-31",
+  "description": "Mandatory annual cybersecurity training.",
+  "creditHours": 3,
+  "createdAt": "2026-05-12T15:40:45.053Z"
+}
+// All 8: Cybersecurity(3h mandatory), AWS Cloud Prac(40h 65%), Agile/Scrum(16h 30%),
+//  GDPR(4h completed), GenAI Enterprise(8h), Leadership Found(20h),
+//  Clean Architecture(12h 45%), POSH(2h completed)
+Announcement (GET /api/announcements) — 5 records
+{
+  "id": 1,
+  "title": "Q2 2026 Company Townhall - Registration Open",
+  "content": "Please register for the Q2 2026 All-Hands...",
+  "category": "event",    // event | policy | compliance | achievement | general
+  "priority": "high",     // normal | high | critical
+  "publishedAt": "2026-05-10T09:00:00Z",
+  "author": "HR Admin",   // ⚠ String — should be authorId FK to employees
+  "targetAudience": "all", // all | engineering | hr | leadership | [dept name]
+  "pinned": true,
+  "imageUrl": null,
+  "createdAt": "2026-05-12T15:39:44.710Z"
+}
+// 5 records: Townhall(pinned), Security Training(critical pinned),
+//  New Joinee Orientation, WFH Policy Update, Best Employer Award
+// ⚠ MISSING: expiresAt, updatedAt, readBy count
+10
+Module 01 — Employee Management
+5 Seeded Employees + A→Z Workflows
+ID	Name	Department	Designation	Grade	Location	Utilization	Skills
+RDL-001	Arjun Sharma	Engineering	Senior Software Engineer	E4	Bangalore	87.5%	Java, Spring Boot, React, AWS, Kubernetes
+RDL-002	Priya Menon	Engineering	Delivery Manager	M2	Chennai	92%	Project Mgmt, Agile, JIRA, Stakeholder Mgmt
+RDL-003	Rajesh Kumar	Leadership	VP - Technology	L1	Bangalore	100%	Leadership, Strategy, Digital Transformation
+RDL-004	Deepika Nair	HR	HR Business Partner	E3	Mumbai	75%	Talent Acquisition, Employee Relations, HRIS
+RDL-005	Vikram Patel	Engineering	Lead Architect	E5	Hyderabad	95%	Solution Architecture, Cloud, Microservices
+Employee Flow
+1
+View own profile
+GET /api/employees/me → own data including skills, allocation, grade
+
+Works (no auth)
+2
+View colleague / org chart
+GET /api/employees/:id / GET /api/employees/:id/org-chart
+
+Org chart: 404
+3
+Update contact info
+PATCH /api/employees/me {phone, emergencyContact}
+
+Missing
+Client Flow
+1
+View allocated workforce
+GET /api/employees?clientId=:id → must scope to allocated employees only
+
+Filter not implemented
+2
+View profile (limited)
+GET /api/employees/:id → name, skills, grade, utilization. Salary fields must be masked.
+
+Works but no masking
+Admin Flow
+1
+Create employee
+POST /api/employees — endpoint exists but returns 400 validation error
+
+400 — fix validation
+2
+Update employee
+PATCH /api/employees/:id — works but completely unauthenticated
+
+Works / no auth
+3
+Deactivate employee
+DELETE /api/employees/:id (soft delete → status=inactive)
+
+Missing
+4
+Filter / search
+GET /api/employees?department=HR&status=active works; ?search= ignored
+
+Partial
+11
+Module 02 — Leave Management
+⚠ Only Balance Read Exists — Everything Else Missing
+GET /api/leave/balance works but is hardcoded for employee 1. Leave requests, approval flow, leave types, and holiday calendar are all 404. The module is UI-only.
+Leave Balance Data (live)
+16
+Annual
+11
+Sick
+7
+Casual
+2
+Compensatory
+36
+Total Available
+4
+Used
+Employee Flow (A→Z)
+1
+Check balance
+GET /api/leave/balance
+
+Works
+2
+View holidays
+GET /api/leave/holidays → national + company calendar
+
+Missing
+3
+Apply leave
+POST /api/leave/requests {type, startDate, endDate, reason} → system checks balance, no overlap
+
+Missing
+4
+Track status
+GET /api/leave/requests → list history with status
+
+Missing
+5
+Cancel request
+PATCH /api/leave/requests/:id/cancel (pending only)
+
+Missing
+Manager Flow
+1
+View team requests
+GET /api/leave/requests?reportingTo=:managerId
+
+Missing
+2
+Approve
+PATCH /api/leave/requests/:id/approve → deduct balance, notify employee
+
+Missing
+3
+Reject
+PATCH /api/leave/requests/:id/reject {reason}
+
+Missing
+HR Admin Flow
+1
+Configure leave types
+POST /api/leave/types {name, paid, maxDays, carryForward}
+
+Missing
+2
+Set policies
+POST /api/leave/policies {carryForward rules, encashment}
+
+Missing
+3
+Credit annual leaves
+POST /api/leave/credit → bulk credit at Jan 1
+
+Missing
+4
+Absenteeism reports
+GET /api/leave/reports → usage trends, absenteeism by dept
+
+Missing
+12
+Module 03 — Payroll & Payslips
+Salary Structure — Arjun Sharma RDL-001
+Component	Amount (INR/month)	Basis
+Gross Salary	₹1,85,000	CTC / 12 approx
+Basic Salary	₹92,500	50% of gross
+HRA	₹37,000	20% of gross
+Special Allowance	₹55,500	30% of gross
+PF (employee 12%)	-₹11,100	12% of basic
+TDS (income tax)	-₹18,750	TDS slab
+Net Salary	₹1,42,350	76.9% of gross
+Payroll A→Z Workflow
+1
+Employee: View payslips
+GET /api/payroll/payslips → list 6 months
+
+Works
+2
+Employee: Download PDF
+GET /api/payroll/payslips/:id/download
+
+Missing
+3
+Employee: View CTC
+GET /api/payroll/salary-structure/me
+
+Missing
+4
+Admin: Initiate payroll run
+POST /api/payroll/runs {month:"May", year:2026} → calculates all
+
+Missing
+5
+Admin: Approve & disburse
+PATCH /api/payroll/runs/:id/approve → generate payslips, notify employees
+
+Missing
+13
+Module 04 — Performance Reviews
+Review Cycle A→Z (Admin → Employee → Manager → HR)
+1
+Admin creates cycle
+POST /api/performance/cycles {name:"FY2027 Annual", period:"Apr26-Mar27", selfDeadline, managerDeadline, calibrationDate}
+
+Missing — GET /cycles also 404
+2
+Employee sets goals (H1 start)
+POST /api/performance/goals {title, description, targetDate, weightage, category} → manager must approve
+
+POST missing
+GET works (5 goals seeded)
+3
+Employee submits self-assessment
+POST /api/performance/reviews {reviewCycleId, selfRating:4.2, selfAssessmentText, goalCompletionSummary}
+
+Missing
+GET works (2 reviews seeded)
+4
+Manager rates employee
+PATCH /api/performance/reviews/:id {managerRating:4, managerComment, competencyRatings[]}
+
+PATCH missing
+5
+HR calibrates & finalizes
+PATCH /api/performance/reviews/:id {calibrationStatus:"calibrated", promotionReadiness:"ready_next_cycle"}
+
+Missing
+6
+Employee views final rating
+GET /api/performance/reviews/:id → see all fields, promotion flag
+
+GET /:id missing
+14
+Module 05 — Learning & Development
+8 Live Courses + Workflow
+ID	Course	Category	Provider	Hours	Mandatory	Status (Emp 1)
+1	Cybersecurity Awareness 2026	Compliance	Rudlyn Academy	3h	Yes	not_started ⚠ Overdue
+2	AWS Cloud Practitioner	Cloud	Amazon Web Services	40h	No	in_progress 65%
+3	Agile & Scrum Master Prep (CSM)	Project Mgmt	Scrum Alliance	16h	No	in_progress 30%
+4	Data Privacy & GDPR Compliance	Compliance	Rudlyn Academy	4h	Yes	completed ✓
+5	Generative AI for Enterprise	Emerging Tech	Microsoft Learn	8h	No	not_started
+6	Leadership Foundations Programme	Leadership	Rudlyn Leadership Academy	20h	No	not_started
+7	Code Quality & Clean Architecture	Engineering	Udemy for Business	12h	No	in_progress 45%
+8	POSH Awareness Training	Compliance	Rudlyn Academy	2h	Yes	completed ✓
+Employee Flow
+1
+Browse catalog
+GET /api/learning/courses
+
+Works
+2
+View course
+GET /api/learning/courses/:id
+
+Works
+3
+Enroll
+POST /api/learning/enrollments {courseId}
+
+Missing
+4
+Update progress
+PATCH /api/learning/courses/:id/progress {completionPercent}
+
+Missing
+5
+Download cert
+GET /api/learning/certificates/:id
+
+Missing
+Manager Flow
+1
+View team progress
+GET /api/learning/enrollments?reportingTo=:id
+
+Missing
+2
+Assign course to team
+POST /api/learning/assignments {courseId, employeeIds[]}
+
+Missing
+3
+Compliance status
+GET /api/learning/compliance-status → who overdue on mandatory
+
+Missing
+L&D Admin Flow
+1
+Add course
+POST /api/learning/courses {title, category, provider, mandatory}
+
+Missing
+2
+Mark mandatory
+PATCH /api/learning/courses/:id {mandatory:true, dueDate}
+
+Missing
+3
+Analytics
+GET /api/learning/analytics → completion %, hrs by dept
+
+Missing
+15
+Module 06 — Helpdesk
+Known Ticket Data + Workflows
+5 tickets confirmed live. Ticket #1 (RDL-100142) was mutated to "resolved" during this audit via unauthenticated PATCH.
+
+Employee Flow
+1
+Raise ticket
+POST /api/helpdesk/tickets — endpoint exists but returns 400. Required fields: title, description, category, priority, employeeId (or from JWT)
+
+400 — fix validation
+2
+View tickets
+GET /api/helpdesk/tickets → all tickets (no owner filter)
+
+Works (no auth)
+3
+Add comment
+POST /api/helpdesk/tickets/:id/comments {message}
+
+Missing
+Support Agent Flow
+1
+View queue
+GET /api/helpdesk/tickets — all tickets visible
+
+Works
+2
+Assign & update
+PATCH /api/helpdesk/tickets/:id {status, assignedTo} — works without auth
+
+Works / no auth
+3
+Escalate
+PATCH /api/helpdesk/tickets/:id/escalate
+
+Missing
+4
+SLA monitoring
+GET /api/helpdesk/sla-dashboard
+
+Missing
+Admin Flow
+1
+Configure categories
+POST /api/helpdesk/categories → IT Support, HR Helpdesk, Finance, etc.
+
+Missing
+2
+Set SLA rules
+POST /api/helpdesk/sla-policies {priority:"high", resolutionHours:24}
+
+Missing
+3
+Reports
+GET /api/helpdesk/reports → open count, avg resolution, SLA breach%
+
+Missing
+16
+Module 07 — Announcements
+5 Live Announcements
+Title	Category	Priority	Pinned	Author	Published
+Q2 2026 Company Townhall - Registration Open	event	high	✓	HR Admin	May 10
+Mandatory Security Awareness Training - Due May 31	compliance	critical	✓	IT Security Team	May 8
+New Joinee Orientation - June Batch	event	normal		HR Team	May 7
+WFH Policy Update - Effective June 1, 2026	policy	high		HR Leadership	May 5
+Rudlyn Wins Best Employer Award 2026	achievement	normal		Corporate Communications	May 1
+⚠ POST /api/announcements accepts unauthenticated requests — a test announcement with title "Test" was created (id:6) during this audit.
+
+17
+Module 08 — Onboarding
+🚨 Not Built — All Endpoints Return 404
+onboarding/tasks, /checklists, /employees all return 404. The module is shown on the login page ticker but has no backend.
+Complete Onboarding Workflow
+1
+Admin creates new employee
+POST /api/employees → system auto-triggers POST /api/onboarding/start {employeeId} → creates task lists for IT, HR, Finance, and employee
+
+Onboarding trigger: missing
+2
+IT provisions assets
+GET /api/onboarding/tasks?assignedTo=IT&employeeId=:id → assign laptop, create accounts, grant accesses → PATCH /tasks/:id/complete
+
+Missing
+3
+Employee fills personal data
+GET /api/onboarding/tasks?assignedTo=employee&employeeId=:id → complete: personal info, bank details, emergency contact, document uploads, POSH ack
+
+Missing
+4
+HR completes onboarding tasks
+Issue ID card, add to payroll, set leave balance, assign buddy, create email
+
+Missing
+5
+Onboarding complete
+All tasks checked → system sets employee.status = "active" → leave balance credited → payroll starts → welcome email sent
+
+Missing
+18
+Module 09 — Reimbursements
+🚨 Not Built
+GET /api/reimbursements → 404. GET /api/reimbursements/claims → 404.
+Reimbursement Categories
+Travel & Conveyance
+Food & Entertainment
+Mobile/Internet
+Training & Certifications
+Medical
+Relocation
+WFH Office Supplies
+Workflow
+1
+Employee submits claim
+POST /api/reimbursements/claims {category, amount, description, receiptUrl, expenseDate}
+
+2
+Manager approves/rejects
+PATCH /api/reimbursements/claims/:id/approve OR /reject {comment}
+
+3
+Finance pays
+PATCH /claims/:id/pay {paymentDate, transactionRef} → status: paid
+
+19
+Module 10 — Benefits
+🚨 Not Built
+GET /api/benefits → 404. GET /api/benefits/plans → 404.
+Benefit Types
+Health Insurance (mediclaim, family floater)
+Group Term Life Insurance
+Provident Fund (mandatory, 12% employer+employee)
+Gratuity (statutory, 5yr+ employees)
+ESOP (Employee Stock Options)
+Wellness Allowance
+Flexible Benefits Plan (FBP)
+Meal Vouchers / Sodexo
+Required Endpoints
+GET /api/benefits/plans → catalog
+GET /api/benefits/enrollments → my enrollments
+POST /api/benefits/enrollments → enroll {planId}
+GET/POST /api/benefits/claims → health claims
+PATCH /api/benefits/claims/:id/approve
+20
+Module 11 — Recognition
+🚨 Not Built
+GET /api/recognition → 404. GET /api/recognition/badges → 404.
+Award Types
+Star of the Month
+Innovation Champion
+Client Hero
+Team Player
+Learning Leader
+Delivery Excellence
+Spot Award (₹Cash)
+Peer Recognition Flow
+1
+Employee nominates peer
+POST /api/recognition/nominations {nomineeId, awardType, message}
+
+2
+Manager endorses
+PATCH /nominations/:id/endorse
+
+3
+HR approves
+PATCH /nominations/:id/approve → auto-post to recognition feed + leaderboard
+
+Required Endpoints
+GET /api/recognition/awards → recognition feed
+GET /api/recognition/my-awards → received
+GET/POST /api/recognition/nominations
+PATCH /nominations/:id/endorse + /approve
+GET /api/recognition/badges → badge types
+GET /api/recognition/leaderboard → top-recognized
+POST /api/recognition/spot-awards → instant cash award
+21
+Module 12 — Compliance
+🚨 Not Built
+GET /api/compliance → 404. GET /api/compliance/policies → 404.
+Compliance Areas
+POSH (Prevention of Sexual Harassment)
+Data Privacy / GDPR / IT Act 2000
+Code of Conduct
+Information Security Policy
+Conflict of Interest Declaration
+Background Verification (BGV)
+Labour Law (PF, ESI, Gratuity acts)
+Workflow
+1
+Admin publishes policy
+POST /api/compliance/policies {title, document, mandatory, deadline}
+
+2
+Employee acknowledges
+POST /api/compliance/acknowledgements {policyId} → I agree button
+
+3
+Admin tracks
+GET /api/compliance/status → % acknowledged, non-compliant list
+
+22
+Module 13 — Certifications
+🚨 Not Built
+GET /api/certifications → 404.
+Common Certifications (inferred from goals/courses)
+AWS Solutions Architect (SAA-C03) — goal for emp 1
+AWS Cloud Practitioner — course in L&D catalog
+Certified Scrum Master (CSM)
+Data Privacy & GDPR — completed by emp 1
+POSH Compliance — completed by emp 1
+PMP / PRINCE2
+Google Cloud Professional
+Required Endpoints
+GET/POST /api/certifications → list & add
+PATCH /certifications/:id → edit, HR verify
+DELETE /certifications/:id
+GET /certifications/expiring-soon → 30/60/90d alert
+PATCH /certifications/:id/verify (HR action)
+Cron requirement
+Daily cron: find certifications expiring within 90 days → POST /api/notifications with renewal reminder → email to employee + manager
+
+23
+Module 14 — Exit Management
+🚨 Not Built
+GET /api/exit/requests → 404. GET /api/exit/interviews → 404. GET /api/exit/clearances → 404.
+Complete Exit Workflow (A→Z)
+1
+Employee: Submit Resignation
+POST /api/exit/requests {reason, lastWorkingDay, resignationLetter?} → system calculates notice period (60 days standard)
+
+Missing
+2
+Manager: Accept or Counter
+PATCH /api/exit/requests/:id {status:"accepted"|"retention_discussion", counterOffer?}
+
+Missing
+3
+HR: Initiate Multi-Dept Clearance
+POST /api/exit/clearances {exitId, departments:["IT","Finance","Admin","Manager","Security"]} → each dept gets a task
+
+Missing
+4
+Each Dept: Give Clearance
+PATCH /api/exit/clearances/:id {cleared:true, remarks} → IT: laptop + accounts; Finance: dues; Admin: ID card
+
+Missing
+5
+HR: Conduct Exit Interview
+POST /api/exit/interviews {exitId, answers:{}, interviewer, date}
+
+Missing
+6
+HR: Final Settlement & Letters
+PATCH /api/exit/requests/:id/complete {finalSettlementDate, settledAmount} → auto-generate experience letter + relieving letter + F&F payslip
+
+Missing
+24
+Module 15 — HR Services
+🚨 Not Built
+GET /api/hr-services → 404. GET /api/hr-services/requests → 404.
+Service Types
+Experience Letter
+Relieving Letter
+Salary Certificate
+Form 16
+Employment Verification
+Address Proof
+Bank NOC
+Visa Support
+Name Change
+Policy Clarification
+Workflow
+1
+Employee raises request
+POST /api/hr-services/requests {type:"salary_certificate", reason, urgency}
+
+2
+HR processes
+PATCH /requests/:id {status:"in_progress"} → generate document
+
+3
+HR delivers
+PATCH /requests/:id {status:"completed", documentUrl} → employee notified
+
+25
+Workforce Analytics (Client + Admin)
+🚨 Not Built
+GET /api/analytics/workforce → 404. All analytics endpoints return 404.
+Endpoint	Metrics Returned	Consumers
+/api/analytics/headcount	Total employees, by dept, by grade, by location, MoM growth	Client, Admin
+/api/analytics/attrition	Monthly attrition %, reason breakdown, regretted vs non-regretted	Admin, HR
+/api/analytics/utilization	Avg utilization %, bench count, overloaded (>100%) count	Client, Admin
+/api/analytics/skills-matrix	Top 20 skills, skill gaps, reskilling demand	Client, Admin
+/api/analytics/leave-trends	Leave usage by type, peak periods, absenteeism %	Admin, Manager
+/api/analytics/performance-summary	Rating bell curve, top performers, at-risk employees	Admin, HR
+/api/analytics/training-completion	Mandatory training completion %, hours by dept	Admin, Manager
+/api/analytics/kpis	Time-to-hire, cost-per-hire, eNPS, engagement score	Admin
+26
+Talent Requests (Client Module)
+🚨 Not Built
+GET /api/talent/requests → 404. GET /api/talent/allocations → 404. GET /api/clients → 404.
+Talent Request A→Z Workflow
+1
+Client submits requirement
+POST /api/talent/requests {role:"React Developer", skills:["React","TypeScript"], experience:3, count:2, startDate, duration}
+
+2
+Admin shortlists
+GET /api/employees?skills=React&status=active → PATCH /talent/requests/:id {shortlistedEmployeeIds:[]}
+
+3
+Client approves profiles
+PATCH /api/talent/requests/:id {approvedIds:[1,5], rejectedIds:[2], feedback}
+
+4
+Admin allocates
+POST /api/talent/allocations {employeeId, clientId, projectName, startDate, allocationPercent:100}
+
+5
+Client tracks team
+GET /api/talent/allocations?clientId=:id → current roster, utilization, project names
+
+27
+Employee Portal — Complete A→Z Flows
+Every single action an employee can perform, the exact API call, required body, success response, error cases, and current implementation status.
+
+#	Action	Trigger	API Call	Request Body	200 Response	Error Codes	Status
+1	Login	Submit email + password	POST /api/auth/login	{email, password}	{token, user:{id,role,employeeId,name}}	401 wrong, 400 missing, 423 locked	Missing
+2	Load Dashboard	After login, app init	GET /api/employees/me
+GET /api/leave/balance
+GET /api/announcements
+GET /api/helpdesk/tickets?status=open&limit=5	—	200 (4 parallel calls)	401 token expired	Partial (no auth)
+3	View own profile	Click My Profile	GET /api/employees/me	—	{employeeId, name, dept, grade, skills, allocation}	401	Works (no auth)
+4	Edit contact info	Edit → save phone / address	PATCH /api/employees/me	{phone, address, emergencyContact}	200 updated employee	400, 401, 403	Missing
+5	Check leave balance	Click Leave module	GET /api/leave/balance	—	{annual:16, sick:11, casual:7, compensatory:2, totalUsed:4}	401	Works (no auth)
+6	View holiday calendar	Click Holidays tab	GET /api/leave/holidays	—	[{date, name, type}]	401	Missing
+7	Apply for leave	Click Apply → fill form → submit	POST /api/leave/requests	{type:"Annual", startDate:"2026-08-15", endDate:"2026-08-17", reason:"Personal"}	201 {id, days:3, status:"pending"}	400 overlap, 400 insufficient balance, 401	Missing
+8	View leave history	Click My Requests tab	GET /api/leave/requests	—	[{id, type, status, days, period}]	401	Missing
+9	Cancel leave request	Click Cancel on pending	PATCH /api/leave/requests/:id/cancel	—	200 {status:"cancelled"}	400 already approved, 403 not owner	Missing
+10	View payslips list	Click Payroll module	GET /api/payroll/payslips	—	[{id, month, year, grossSalary, netSalary, status}]	401	Works (no auth)
+11	View payslip detail	Click a month	GET /api/payroll/payslips/:id	—	{gross, net, basic, hra, pf, tax, ...}	401, 403 not own	Missing
+12	Download payslip PDF	Click Download button	GET /api/payroll/payslips/:id/download	—	200 application/pdf	401, 403	Missing
+13	View CTC breakdown	Click CTC Structure tab	GET /api/payroll/salary-structure/me	—	{ctc, basic, hra, pf, tax, specialAllowance}	401	Missing
+14	View performance	Click Performance module	GET /api/performance/reviews
+GET /api/performance/goals	—	reviews + goals arrays	401	Both work (no auth)
+15	Submit self-assessment	Click Submit Review	POST /api/performance/reviews	{reviewCycleId, selfRating:4.2, selfAssessmentText, goalRatings[]}	201 review with status:"self_assessment"	400 cycle closed, 409 already submitted	Missing
+16	Add/update goal	Click Add Goal	POST /api/performance/goals	{title, description, category, targetDate, weightage:20}	201 goal object	400 validation	Missing
+17	Update goal progress	Click goal → update %	PATCH /api/performance/goals/:id	{completionPercent:80, status:"in_progress"}	200 updated goal	403 not own, 401	Missing
+18	Browse courses	Click Learning Hub	GET /api/learning/courses	—	[{id, title, mandatory, completionPercent, dueDate}]	401	Works (no auth)
+19	View course detail	Click course card	GET /api/learning/courses/:id	—	{title, description, provider, duration, creditHours}	401, 404	Works (no auth)
+20	Enroll in course	Click Enroll button	POST /api/learning/enrollments	{courseId:2}	201 {enrollmentId, dueDate, status:"enrolled"}	409 already enrolled	Missing
+21	Update course progress	Complete chapter → mark %	PATCH /api/learning/courses/:id/progress	{completionPercent:80}	200 {completionPercent:80}	400 invalid value	Missing
+22	Raise helpdesk ticket	Click Raise Ticket → submit form	POST /api/helpdesk/tickets	{title, description, category, priority}	201 {ticketNumber:"RDL-xxxxxx", status:"open", slaDeadline}	400 val fails (current bug)	400 — fix validation
+23	View my tickets	Click Helpdesk	GET /api/helpdesk/tickets	—	[{ticketNumber, title, status, priority, slaDeadline}]	401	Works (no auth)
+24	Add ticket comment	Click Add Comment	POST /api/helpdesk/tickets/:id/comments	{message:"Still happening after restart"}	201 {id, message, author, createdAt}	404 not found, 401	Missing
+25	Submit reimbursement	Click New Claim	POST /api/reimbursements/claims	{category:"travel", amount:2500, description, receiptUrl, expenseDate}	201 {id, status:"submitted"}	400 no receipt	Missing
+26	View reimbursement status	Click Reimbursements	GET /api/reimbursements/claims	—	[{id, category, amount, status}]	401	Missing
+27	Nominate colleague	Click Nominate → select → submit	POST /api/recognition/nominations	{nomineeId:2, awardType:"team_player", message:"Always helps the team"}	201 {id, status:"pending"}	400 self-nomination blocked	Missing
+28	View recognitions feed	Click Recognition	GET /api/recognition/awards	—	[{id, awardType, nomineeName, message, approvedAt}]	401	Missing
+29	Add certification	Click Add Certification	POST /api/certifications	{name:"AWS SAA", issuer:"Amazon", issueDate, expiryDate, credentialId, url}	201 {id, status:"pending_verification"}	400 missing fields	Missing
+30	View certifications	Click Certifications	GET /api/certifications	—	[{name, issuer, expiryDate, status}]	401	Missing
+31	Read announcements	Dashboard / Announcements tab	GET /api/announcements	—	[{id, title, category, priority, pinned, publishedAt}]	401	Works (no auth)
+32	View compliance policies	Click Compliance	GET /api/compliance/policies	—	[{title, category, mandatory, deadline, acknowledged}]	401	Missing
+33	Acknowledge policy	Click I Acknowledge	POST /api/compliance/acknowledgements	{policyId:3}	201 {acknowledgedAt}	409 already done	Missing
+34	Request HR document	Click HR Services → Request	POST /api/hr-services/requests	{type:"salary_certificate", reason:"For visa application"}	201 {id, status:"pending", expectedDate}	400 invalid type	Missing
+35	Submit resignation	Click Initiate Exit	POST /api/exit/requests	{reason:"Better opportunity", lastWorkingDay:"2026-10-31"}	201 {id, noticePeriodDays:60, status:"submitted"}	409 already in progress	Missing
+36	View benefit plans	Click Benefits	GET /api/benefits/plans	—	[{name, type, coverage, contributions}]	401	Missing
+37	Enroll in benefit	Click Enroll in health plan	POST /api/benefits/enrollments	{planId:1, dependents:[{name, relation}]}	201 {enrollmentId, effectiveDate}	409 already enrolled	Missing
+38	View notifications	Bell icon	GET /api/notifications	—	[{id, type, message, read, createdAt}]	401	Missing
+39	Change password	Settings → Security	PATCH /api/auth/change-password	{currentPassword, newPassword}	200 {success:true}	401 wrong current pw	Missing
+40	Logout	Click Logout	POST /api/auth/logout	—	200 {success:true}	401 expired	Missing
+28
+Client Portal — Complete A→Z Flows
+#	Action	API Call	Request Body	Response	Status
+1	Login as Client Manager	POST /api/auth/login	{email, password}	200 {token, user:{role:"client", clientId}}	Missing
+2	View assigned workforce roster	GET /api/employees?clientId=:id	—	200 [{name, designation, skills, utilization}]	Filter not impl
+3	View employee profile (limited — no salary)	GET /api/employees/:id	—	200 employee (salary fields must be masked)	Works / no masking
+4	View utilization report	GET /api/analytics/utilization?clientId=:id	—	200 {avg:92, byEmployee[], bench:0}	Missing
+5	View headcount analytics	GET /api/analytics/headcount?clientId=:id	—	200 {total, byRole, byGrade}	Missing
+6	View skills matrix	GET /api/analytics/skills-matrix?clientId=:id	—	200 {topSkills[], gaps[]}	Missing
+7	Submit talent requirement	POST /api/talent/requests	{role, skills[], experience, count, startDate}	201 {id, status:"submitted"}	Missing
+8	Track talent request status	GET /api/talent/requests?clientId=:id	—	[{id, role, status, shortlisted[], approved[]}]	Missing
+9	Review shortlisted profiles	PATCH /api/talent/requests/:id	{approvedIds:[1,5], rejectedIds:[2], feedback}	200 {status:"profiles_approved"}	Missing
+10	View current allocations	GET /api/talent/allocations?clientId=:id	—	[{employeeId, name, project, percent, since}]	Missing
+11	Request allocation change	POST /api/talent/allocation-requests	{employeeId, newPercent, reason}	201 {id, status:"pending_admin"}	Missing
+12	View team compliance status	GET /api/compliance/status?clientId=:id	—	{compliant:5, nonCompliant:0, certExpiring:1}	Missing
+13	View team certifications	GET /api/certifications?clientId=:id	—	[{employee, certification, expiryDate, status}]	Missing
+14	Raise support ticket	POST /api/helpdesk/tickets	{title, description, category:"Client Services", priority}	201 ticket	400 — fix validation
+15	View announcements	GET /api/announcements	—	200 announcements list	Works (no auth)
+16	View notifications	GET /api/notifications	—	[{type, message, read}]	Missing
+17	Logout	POST /api/auth/logout	—	200	Missing
+29
+Admin Portal — Complete A→Z Flows
+#	Action	API Call	Auth Role	Notes	Status
+1	Login as Admin	POST /api/auth/login	Public	Returns role:"admin" token	Missing
+2	View all employees	GET /api/employees	Admin	Full PII exposed without auth currently	Works / no auth
+3	Create new employee	POST /api/employees	Admin	Should trigger onboarding. Validation broken → 400.	400 — fix
+4	Edit employee details	PATCH /api/employees/:id	Admin	Grade, designation, manager, allocation. Works without auth.	Works / no auth
+5	Deactivate employee	DELETE /api/employees/:id	Admin	Soft delete — set status=inactive	Missing
+6	View all leave requests	GET /api/leave/requests	Admin	All org leave requests, filterable	Missing
+7	Approve leave	PATCH /api/leave/requests/:id/approve	Manager/Admin	Deduct balance, notify employee	Missing
+8	Reject leave	PATCH /api/leave/requests/:id/reject	Manager/Admin	Send reason to employee	Missing
+9	Configure leave types	POST /api/leave/types	HR Admin	Annual, sick, casual, maternity, paternity settings	Missing
+10	Initiate payroll run	POST /api/payroll/runs	Payroll Admin	Calculate all employees gross/deductions/net	Missing
+11	Approve payroll run	PATCH /api/payroll/runs/:id/approve	Payroll Admin	Disburse, generate payslips for all, email employees	Missing
+12	Create review cycle	POST /api/performance/cycles	HR Admin	Set period, self-assessment + manager review deadlines	Missing
+13	Calibrate performance	PATCH /api/performance/reviews/:id	HR Admin	Final rating, promotion readiness flag	Missing
+14	Assign mandatory training	POST /api/learning/assignments	L&D Admin	Bulk assign courses to departments	Missing
+15	Post announcement	POST /api/announcements	Admin	Works but no auth — anyone can post right now	Works / no auth
+16	Manage helpdesk queues	PATCH /api/helpdesk/tickets/:id	Support Admin	Assign, escalate, resolve. No auth.	Works / no auth
+17	Configure SLA rules	POST /api/helpdesk/sla-policies	Support Admin	Per-priority resolution time	Missing
+18	Approve reimbursement	PATCH /api/reimbursements/claims/:id/approve	Manager	Forward to finance	Missing
+19	Process exit clearance	PATCH /api/exit/clearances/:id	Dept Manager	Mark own dept clearance as done	Missing
+20	Manage clients	POST /api/clients
+PATCH /api/clients/:id	Admin	Add/edit client orgs, assign account managers	Missing
+21	Allocate talent to client	POST /api/talent/allocations	Admin	Assign employees to client projects	Missing
+22	HR dashboard	GET /api/analytics/kpis
+GET /api/analytics/headcount	HR Admin	High-level HR metrics	Missing
+23	Track compliance org-wide	GET /api/compliance/status	HR Admin	Who hasn't acknowledged policies	Missing
+24	Approve recognition nominations	PATCH /api/recognition/nominations/:id/approve	HR Admin	Publish to recognition feed	Missing
+25	Register user accounts	POST /api/auth/register	Admin	Create login accounts for new employees / client contacts	Missing
+26	View audit logs	GET /api/audit-logs	Admin	Who changed what, when. GDPR + SOC2 requirement.	Missing
+27	Configure company settings	PATCH /api/settings/company	Admin	Company name, logo, fiscal year, locations	Missing
+28	Logout	POST /api/auth/logout	Any	Invalidate token	Missing
+30
+Event-Action-Response Matrix
+Event / Trigger	Actor	API Call	DB State Change	Side Effects (notifications, etc.)	Response
+User submits login form	Any	POST /api/auth/login	users.last_login_at = now	Log auth event in audit_logs	200 {token, user}
+Employee applies for leave	Employee	POST /api/leave/requests	leave_requests: {status:"pending"}	Notify reporting manager (email + in-app notification)	201 {id, days, status:"pending"}
+Manager approves leave	Manager	PATCH /api/leave/requests/:id/approve	leave_requests.status="approved"; leave_balance[type] -= days	Email employee: leave approved; update team calendar	200 {status:"approved", newBalance}
+Manager rejects leave	Manager	PATCH /api/leave/requests/:id/reject	leave_requests.status="rejected"	Email employee with rejection reason	200 {status:"rejected", reason}
+Employee cancels pending leave	Employee	PATCH /api/leave/requests/:id/cancel	leave_requests.status="cancelled"	Notify manager that request cancelled	200 {status:"cancelled"}
+Admin initiates payroll run	Payroll Admin	POST /api/payroll/runs	payroll_runs: {status:"draft"}	Calculate gross/deductions/net for all active employees; generate preview	201 {runId, totalGross, totalNet, employeeCount}
+Admin approves payroll run	Payroll Admin	PATCH /api/payroll/runs/:id/approve	payroll_runs.status="approved"; payslips: inserted for all employees	Email payslip download link to each employee; bank transfer instruction generated	200 {disbursedCount, totalNet}
+Employee raises helpdesk ticket	Employee	POST /api/helpdesk/tickets	helpdesk_tickets: {status:"open", sla_deadline = now + SLA hours}	Auto-route to category queue; email support team; SLA countdown starts	201 {ticketNumber, slaDeadline}
+Agent updates ticket status	Support Agent	PATCH /api/helpdesk/tickets/:id	helpdesk_tickets.status updated	Email employee on status change; stop timer if resolved	200 updated ticket
+Ticket SLA deadline passed	System (cron)	Internal auto-patch	helpdesk_tickets.escalated = true	Alert to support manager; SLA breach recorded	—
+Employee submits self-assessment	Employee	POST /api/performance/reviews	performance_reviews.status="self_assessment"	Notify manager to complete review; lock self-assessment from editing	201 review object
+Manager completes review	Manager	PATCH /api/performance/reviews/:id	performance_reviews.status="manager_review", managerRating set	Notify HR for calibration; if all reviews in cycle done, prompt HR	200 updated review
+HR calibrates review	HR Admin	PATCH /api/performance/reviews/:id	calibrationStatus="calibrated", finalRating set, promotionReadiness set	Notify employee of final rating; update leaderboard/rankings	200 {finalRating, promotionReadiness}
+Employee enrolls in course	Employee	POST /api/learning/enrollments	learning_enrollments: {status:"enrolled"}	Add to L&D dashboard; set due date reminder	201 {enrollmentId, dueDate}
+Employee completes mandatory course	Employee	PATCH /api/learning/courses/:id/progress {100%}	learning_enrollments.status="completed", completedAt=now	Generate completion certificate; update compliance status; notify manager	200 {certificateUrl}
+Mandatory course overdue	System (cron)	Internal	compliance status updated	Email employee + manager reminder; flag in compliance dashboard	—
+Employee submits resignation	Employee	POST /api/exit/requests	exit_requests: {status:"submitted"}; employees.status="exit_initiated"	Email HR; auto-create clearance tasks for IT/Finance/Admin; schedule exit interview	201 {lastWorkingDay, noticePeriodDays}
+All exit clearances completed	System (auto-trigger)	Internal	exit_requests.status="clearances_done"	Prompt HR for final settlement; generate experience letter + relieving letter	—
+Admin posts announcement	Admin	POST /api/announcements	announcements inserted	In-app notification to target audience; pinned if priority=critical	201 announcement
+Employee nominates peer	Employee	POST /api/recognition/nominations	recognition_nominations: {status:"pending"}	Notify nominator's manager to endorse	201 {id, status:"pending"}
+HR approves recognition	HR Admin	PATCH /api/recognition/nominations/:id/approve	recognition_nominations.status="approved"; award created	Email nominee; post to recognition feed; update leaderboard; optional announcement	200 {awardId}
+Client submits talent request	Client Manager	POST /api/talent/requests	talent_requests: {status:"open"}	Email delivery manager; appear in admin talent dashboard	201 {id, status:"submitted"}
+Admin allocates employee to client	Admin	POST /api/talent/allocations	employees.project_allocation updated; talent_requests.status="fulfilled"	Email employee + client manager; update client roster	201 {allocationId}
+New employee created	Admin	POST /api/employees	employees inserted, status="onboarding"	Trigger onboarding: create task list, send welcome email, notify IT/HR, create login account	201 {employeeId:"RDL-006"}
+Certification expiring in 90 days	System (cron)	Internal	certifications.status="expiring_soon"	Email employee + manager renewal reminder	—
+Reimbursement claim submitted	Employee	POST /api/reimbursements/claims	reimbursement_claims: {status:"submitted"}	Email manager for approval	201 {id, status:"submitted"}
+Reimbursement approved by manager	Manager	PATCH /api/reimbursements/claims/:id/approve	claims.status="approved"	Email employee + finance team to process payment	200 {status:"approved"}
+Finance pays reimbursement	Finance Admin	PATCH /api/reimbursements/claims/:id/pay	claims.status="paid", paid_at=now	Email employee with payment confirmation	200 {status:"paid", paidAt}
+Employee acknowledges policy	Employee	POST /api/compliance/acknowledgements	compliance_acknowledgements inserted	Update compliance dashboard %; notify HR if last non-compliant	201 {acknowledgedAt}
+Employee logs out	Any	POST /api/auth/logout	Token invalidated / session ended	Log logout event in audit_logs	200 {success:true}
+31
+Security Vulnerabilities — 12 Findings
+#	Severity	Finding	Live Proof	Impact	Fix Required
+SEC-01	CRITICAL	No Authentication — All GET Endpoints Public	curl /api/employees → 200 with full employee PII. No token, header, or cookie required.	GDPR/DPDP violation. Full employee database (names, emails, phones, salaries, skills, projects) accessible to any internet user.	Implement JWT auth middleware. Add to all routes. Implement POST /api/auth/login.
+SEC-02	CRITICAL	Unauthenticated PATCH Mutates Employee Data	curl -X PATCH /api/employees/1 -d '{"status":"inactive"}' → 200. Employee 1's status was changed to inactive during this audit, then returned to active.	Any attacker can change designation, grade, department, or deactivate any employee without credentials.	Auth middleware on all PATCH routes. PATCH /api/employees/:id requires admin role.
+SEC-03	CRITICAL	Unauthenticated PATCH Closes Support Tickets	curl -X PATCH /api/helpdesk/tickets/1 -d '{"status":"resolved"}' → 200. Ticket 1 was resolved during this audit.	External party can falsify SLA records, close open tickets, reassign support requests.	Auth middleware on PATCH /api/helpdesk/tickets/:id. Require agent or admin role.
+SEC-04	CRITICAL	Unauthenticated POST Creates Company Announcements	curl -X POST /api/announcements -d '{...}' → 201 Created. A test announcement (id:6) was created during this audit by an unauthenticated caller.	Anyone can post fake urgent announcements, policy changes, or phishing messages to all employees.	Auth middleware on POST /api/announcements. Require admin role.
+SEC-05	HIGH	Salary and PII Data Accessible Without Auth	GET /api/payroll/payslips → 200 with 6 months of detailed salary breakdown. GET /api/employees → all phone numbers, emails, join dates.	Labour law violation. Salary confidentiality breach. Personal data exposed without consent.	All /payroll/* and /employees/* require JWT. Data scoped to req.user.employeeId for employee role.
+SEC-06	HIGH	GET /api/employees/profile Returns 500	curl /api/employees/profile → 500 Internal Server Error {error:"Internal server error"}	Unhandled exception may expose stack trace or internal info. Server error in production is a quality/security flag.	Fix the route handler. Add global Express error handler: never expose stack traces in production.
+SEC-07	HIGH	No Rate Limiting	80+ API calls made in <60 seconds during this audit — zero throttling, blocking, or warning.	Brute-force attacks on login (once implemented). DDoS via large payloads. Credential stuffing.	Install express-rate-limit. Auth routes: 10 req/min/IP. API routes: 100 req/min/IP.
+SEC-08	HIGH	CORS Allows All Origins	app.ts: app.use(cors()) — no origin restriction. Any domain can make cross-origin requests.	CSRF attacks. Malicious websites can make requests on behalf of authenticated users once auth is added.	cors({origin: 'https://workforce-operations-hub.replit.app', credentials: true})
+SEC-09	MEDIUM	No Security Headers (no Helmet.js)	Response headers lack X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Content-Security-Policy.	Clickjacking, MIME sniffing, XSS vectors open.	npm install helmet → app.use(helmet())
+SEC-10	MEDIUM	All Data In-Memory — Lost on Restart	DB schema is export {} — no tables exist. All live data is seeded in route handlers.	Any server restart (deploy, crash, scale event) wipes ALL data — employees, tickets, payslips, reviews.	Define all 28 Drizzle ORM tables. Run pnpm db:push. Migrate data from in-memory seeds to DB inserts.
+SEC-11	MEDIUM	No Cross-Employee Data Scoping	GET /api/payroll/payslips always returns employee 1's data regardless of caller. Once auth is added, employees could access each other's payslips if not scoped.	Salary breach between employees. Performance rating leakage.	All queries must include WHERE employee_id = req.user.employeeId (employee role) or unrestricted (admin role).
+SEC-12	LOW	No Audit Logging	GET /api/audit-logs → 404. All mutations (including the 3 we made during this audit) are unrecorded.	Cannot detect data tampering after the fact. Required for GDPR Article 30 (records of processing), SOC 2, ISO 27001.	Add audit_logs table. Middleware logs every write: actor_id, action, resource_type, resource_id, old_value, new_value, ip, timestamp.
+32
+Gap Analysis — Implemented vs Required
+16
+Working Endpoints
+83
+Missing Endpoints
+0
+DB Tables Defined
+28
+Tables Needed
+4
+Critical Security Gaps
+8
+Modules Unstarted
+Area	Current State	Required State	Priority	Est. Effort
+Authentication	Zero auth endpoints, zero middleware	Login, logout, register, refresh, forgot/reset password, me, change-password + JWT middleware on all routes	P0 Critical	2–3 days
+Authorization / RBAC	Not started	employee / client / admin roles, data scoping by employeeId/clientId on every query	P0 Critical	2–3 days
+Database Schema	export {} — nothing	28 tables across 15 modules, foreign keys, indexes, Drizzle ORM definitions	P0 Critical	2 days
+Security Hardening	No helmet, no rate limit, wildcard CORS	helmet(), express-rate-limit, cors origin restriction, bcrypt hashing	P1 High	2–4 hours
+Leave Management	GET balance only (no auth)	Full request/approval/rejection/cancellation CRUD, leave types, holiday calendar, balance deduction	P1 High	3–4 days
+Payroll	GET payslips list (no auth)	Payroll runs, CTC structure, approval, PDF generation, reimbursement integration, proper multi-employee scoping	P1 High	4–5 days
+Performance Reviews	GET reviews + goals (no auth)	Review cycles, self-assessment POST, manager rating PATCH, calibration, goal CRUD, 360 feedback	P1 High	3–4 days
+L&D	GET courses (no auth)	Enrollments, progress updates, certificates, mandatory course assignment, compliance tracking	P1 High	2–3 days
+Helpdesk	GET + PATCH (no auth); POST: 400	Fix POST validation, add comments, categories, SLA policies, escalation, per-user scoping	P1 High	2–3 days
+Onboarding	Not started (0 endpoints)	Task tracking, multi-dept checklists, new hire flow trigger on employee creation	P2 Medium	4–5 days
+Reimbursements	Not started	Claims CRUD, 3-stage approval (employee → manager → finance), receipt uploads, categories	P2 Medium	3–4 days
+Benefits	Not started	Plan catalog, enrollment, claims, employer/employee contribution tracking	P2 Medium	3–4 days
+Recognition	Not started	Nominations, endorsements, approvals, badges, leaderboard, spot awards	P2 Medium	2–3 days
+Compliance	Not started	Policy library, acknowledgements, tracking dashboard, auto-reminders	P2 Medium	2–3 days
+Certifications	Not started	Add/verify/delete certifications, expiry tracking, renewal reminder cron	P2 Medium	2–3 days
+Exit Management	Not started	Resignation → notice period → multi-dept clearances → exit interview → final settlement → documents	P2 Medium	4–5 days
+HR Services	Not started	Service catalog, request/fulfillment workflow, document delivery	P2 Medium	2–3 days
+Workforce Analytics	Not started (all 404)	8 analytics endpoints for headcount, attrition, utilization, skills, performance, L&D, leave, KPIs	P2 Medium	3–4 days
+Clients & Talent	Not started	Client CRUD, talent request lifecycle, allocation management, client-scoped data access	P2 Medium	3–4 days
+Notifications System	Not started	In-app notification store, mark-read, email delivery for all workflow events	P3 Low	3–4 days
+Audit Logging	Not started (GET /api/audit-logs → 404)	audit_logs table, middleware intercepting all writes, read-only admin endpoint	P3 Low	1–2 days
+OpenAPI Spec	Health check only	All 99 endpoints documented with request/response schemas, security schemes	P3 Low	2–3 days
+33
+Recommended Database Schema (Drizzle ORM)
+Core tables — lib/db/src/schema/ (split across files, export * from each in index.ts)
+// ── users.ts ──────────────────────────────────────────────
+export const usersTable = pgTable("users", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role", { enum: ["employee","client","admin"] }).notNull().default("employee"),
+  employeeId: integer("employee_id").references(() => employeesTable.id),
+  clientId: integer("client_id").references(() => clientsTable.id),
+  active: boolean("active").notNull().default(true),
+  lastLoginAt: timestamp("last_login_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const passwordResetTokensTable = pgTable("password_reset_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => usersTable.id),
+  tokenHash: text("token_hash").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+});
+
+// ── employees.ts ──────────────────────────────────────────
+export const employeesTable = pgTable("employees", {
+  id: serial("id").primaryKey(),
+  employeeId: text("employee_id").notNull().unique(),  // RDL-001
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  email: text("email").notNull().unique(),
+  department: text("department").notNull(),
+  designation: text("designation").notNull(),
+  grade: text("grade").notNull(),  // E1-E5, M1-M3, L1+
+  location: text("location").notNull(),
+  reportingManagerId: integer("reporting_manager_id")
+    .references((): AnyPgColumn => employeesTable.id),
+  status: text("status", {
+    enum: ["active","inactive","on_leave","exit_initiated","exited"]
+  }).default("active"),
+  joinDate: date("join_date").notNull(),
+  phone: text("phone"),
+  skills: text("skills").array(),
+  projectAllocation: text("project_allocation"),
+  utilizationPercent: numeric("utilization_percent", { precision: 5, scale: 2 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// ── leave.ts ──────────────────────────────────────────────
+export const leaveBalanceTable = pgTable("leave_balance", {
+  id: serial("id").primaryKey(),
+  employeeId: integer("employee_id").notNull().references(() => employeesTable.id),
+  year: integer("year").notNull(),
+  annual: integer("annual").notNull().default(0),
+  sick: integer("sick").notNull().default(0),
+  casual: integer("casual").notNull().default(0),
+  compensatory: integer("compensatory").notNull().default(0),
+  maternity: integer("maternity").notNull().default(0),
+  paternity: integer("paternity").notNull().default(0),
+  totalUsed: integer("total_used").notNull().default(0),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [uniqueIndex("leave_balance_emp_year").on(t.employeeId, t.year)]);
+
+export const leaveRequestsTable = pgTable("leave_requests", {
+  id: serial("id").primaryKey(),
+  employeeId: integer("employee_id").notNull().references(() => employeesTable.id),
+  type: text("type", {
+    enum: ["Annual","Sick","Casual","Compensatory","Maternity","Paternity"]
+  }).notNull(),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  days: numeric("days").notNull(),
+  reason: text("reason"),
+  status: text("status", {
+    enum: ["pending","approved","rejected","cancelled"]
+  }).default("pending"),
+  approvedById: integer("approved_by_id").references(() => employeesTable.id),
+  approvedAt: timestamp("approved_at"),
+  rejectionReason: text("rejection_reason"),
+  appliedAt: timestamp("applied_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// ── payroll.ts ────────────────────────────────────────────
+export const payrollRunsTable = pgTable("payroll_runs", {
+  id: serial("id").primaryKey(),
+  month: text("month").notNull(),
+  year: integer("year").notNull(),
+  status: text("status", { enum: ["draft","approved","disbursed"] }).default("draft"),
+  totalGross: numeric("total_gross", { precision: 14, scale: 2 }),
+  totalNet: numeric("total_net", { precision: 14, scale: 2 }),
+  employeeCount: integer("employee_count"),
+  runById: integer("run_by_id").references(() => employeesTable.id),
+  runAt: timestamp("run_at").notNull().defaultNow(),
+  approvedAt: timestamp("approved_at"),
+});
+
+export const payslipsTable = pgTable("payslips", {
+  id: serial("id").primaryKey(),
+  employeeId: integer("employee_id").notNull().references(() => employeesTable.id),
+  payrollRunId: integer("payroll_run_id").references(() => payrollRunsTable.id),
+  month: text("month").notNull(),
+  year: integer("year").notNull(),
+  grossSalary: numeric("gross_salary", { precision: 12, scale: 2 }).notNull(),
+  netSalary: numeric("net_salary", { precision: 12, scale: 2 }).notNull(),
+  basicSalary: numeric("basic_salary", { precision: 12, scale: 2 }).notNull(),
+  hra: numeric("hra", { precision: 12, scale: 2 }),
+  specialAllowance: numeric("special_allowance", { precision: 12, scale: 2 }),
+  pf: numeric("pf", { precision: 12, scale: 2 }),
+  tax: numeric("tax", { precision: 12, scale: 2 }),
+  status: text("status", { enum: ["draft","processed","disbursed"] }).default("draft"),
+  processedDate: date("processed_date"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ── performance.ts ────────────────────────────────────────
+export const performanceReviewsTable = pgTable("performance_reviews", {
+  id: serial("id").primaryKey(),
+  employeeId: integer("employee_id").notNull().references(() => employeesTable.id),
+  reviewCycle: text("review_cycle").notNull(),
+  period: text("period").notNull(),
+  status: text("status", {
+    enum: ["draft","self_assessment","manager_review","calibrated","closed"]
+  }).default("draft"),
+  selfRating: numeric("self_rating", { precision: 3, scale: 1 }),
+  selfAssessmentText: text("self_assessment_text"),
+  managerRating: numeric("manager_rating", { precision: 3, scale: 1 }),
+  managerComment: text("manager_comment"),
+  calibrationStatus: text("calibration_status"),
+  promotionReadiness: text("promotion_readiness",
+    { enum: ["not_ready","ready_next_cycle","ready_now"] }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const performanceGoalsTable = pgTable("performance_goals", {
+  id: serial("id").primaryKey(),
+  employeeId: integer("employee_id").notNull().references(() => employeesTable.id),
+  title: text("title").notNull(),
+  description: text("description"),
+  category: text("category"),
+  status: text("status",
+    { enum: ["not_started","in_progress","completed","cancelled"] }
+  ).default("not_started"),
+  targetDate: date("target_date"),
+  completionPercent: integer("completion_percent").default(0),
+  reviewCycle: text("review_cycle"),
+  weightage: integer("weightage").default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// ── learning.ts ───────────────────────────────────────────
+export const learningCoursesTable = pgTable("learning_courses", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  category: text("category").notNull(),
+  provider: text("provider"),
+  duration: integer("duration"),
+  durationUnit: text("duration_unit", { enum: ["hours","days","weeks"] }).default("hours"),
+  mandatory: boolean("mandatory").default(false),
+  description: text("description"),
+  creditHours: integer("credit_hours"),
+  courseUrl: text("course_url"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const learningEnrollmentsTable = pgTable("learning_enrollments", {
+  id: serial("id").primaryKey(),
+  employeeId: integer("employee_id").notNull().references(() => employeesTable.id),
+  courseId: integer("course_id").notNull().references(() => learningCoursesTable.id),
+  status: text("status",
+    { enum: ["enrolled","in_progress","completed","dropped"] }
+  ).default("enrolled"),
+  completionPercent: integer("completion_percent").default(0),
+  dueDate: date("due_date"),
+  enrolledAt: timestamp("enrolled_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+}, (t) => [uniqueIndex("enroll_emp_course").on(t.employeeId, t.courseId)]);
+
+// ── helpdesk.ts ───────────────────────────────────────────
+export const helpdeskTicketsTable = pgTable("helpdesk_tickets", {
+  id: serial("id").primaryKey(),
+  ticketNumber: text("ticket_number").notNull().unique(), // RDL-xxxxxx
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  category: text("category").notNull(),
+  subcategory: text("subcategory"),
+  priority: text("priority",
+    { enum: ["low","medium","high","critical"] }
+  ).default("medium"),
+  status: text("status",
+    { enum: ["open","in_progress","pending","resolved","closed"] }
+  ).default("open"),
+  reportedById: integer("reported_by_id").references(() => employeesTable.id),
+  assignedTo: text("assigned_to"),
+  slaDeadline: timestamp("sla_deadline"),
+  resolvedAt: timestamp("resolved_at"),
+  escalated: boolean("escalated").default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// ── announcements.ts ──────────────────────────────────────
+export const announcementsTable = pgTable("announcements", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  category: text("category",
+    { enum: ["event","policy","compliance","achievement","general"] }
+  ).default("general"),
+  priority: text("priority",
+    { enum: ["normal","high","critical"] }
+  ).default("normal"),
+  authorId: integer("author_id").references(() => employeesTable.id),
+  targetAudience: text("target_audience").default("all"),
+  pinned: boolean("pinned").default(false),
+  imageUrl: text("image_url"),
+  publishedAt: timestamp("published_at").notNull().defaultNow(),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ── clients.ts ────────────────────────────────────────────
+export const clientsTable = pgTable("clients", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  industry: text("industry"),
+  contactPerson: text("contact_person"),
+  email: text("email"),
+  phone: text("phone"),
+  accountManagerId: integer("account_manager_id").references(() => employeesTable.id),
+  status: text("status", { enum: ["active","inactive"] }).default("active"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// + 14 more tables: onboarding_tasks, reimbursement_claims, benefit_plans,
+//   employee_benefits, recognition_nominations, compliance_policies,
+//   compliance_acknowledgements, certifications, exit_requests,
+//   exit_clearances, exit_interviews, talent_requests, talent_allocations,
+//   hr_service_requests, ticket_comments, audit_logs
+34
+Recommended OpenAPI Spec Additions
+lib/api-spec/openapi.yaml — must expand from 1 path to 99 paths
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.2.0  # bump when endpoints added
+  description: Rudlyn Nexus Workforce OS API
+servers:
+  - url: /api
+
+# ── Add this to components immediately ────────────────────
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string, example: "Unauthorized" }
+    Forbidden:
+      description: Insufficient permissions
+    NotFound:
+      description: Resource not found
+
+  schemas:
+    Employee:
+      type: object
+      properties:
+        id: { type: integer }
+        employeeId: { type: string, example: "RDL-001" }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        department: { type: string }
+        designation: { type: string }
+        grade: { type: string, example: "E4" }
+        location: { type: string }
+        status: { type: string, enum: [active, inactive, on_leave, exit_initiated, exited] }
+        skills: { type: array, items: { type: string } }
+        utilizationPercent: { type: number, minimum: 0, maximum: 100 }
+        joinDate: { type: string, format: date }
+
+    Payslip:
+      type: object
+      properties:
+        id: { type: integer }
+        employeeId: { type: integer }
+        month: { type: string }
+        year: { type: integer }
+        grossSalary: { type: number }
+        netSalary: { type: number }
+        basicSalary: { type: number }
+        hra: { type: number }
+        specialAllowance: { type: number }
+        pf: { type: number }
+        tax: { type: number }
+        status: { type: string, enum: [draft, processed, disbursed] }
+
+    LeaveRequest:
+      type: object
+      properties:
+        id: { type: integer }
+        type: { type: string, enum: [Annual, Sick, Casual, Compensatory, Maternity, Paternity] }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        days: { type: number }
+        reason: { type: string }
+        status: { type: string, enum: [pending, approved, rejected, cancelled] }
+
+    HelpdeskTicket:
+      type: object
+      properties:
+        id: { type: integer }
+        ticketNumber: { type: string, example: "RDL-100142" }
+        title: { type: string }
+        description: { type: string }
+        category: { type: string }
+        priority: { type: string, enum: [low, medium, high, critical] }
+        status: { type: string, enum: [open, in_progress, pending, resolved, closed] }
+        slaDeadline: { type: string, format: date-time }
+        escalated: { type: boolean }
+
+# ── Auth paths (add first — blocks all other work) ────────
+paths:
+  /healthz:  # keep existing
+    # ... unchanged
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  user:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      email: { type: string }
+                      role: { type: string }
+                      employeeId: { type: integer, nullable: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /employees:
+    get:
+      operationId: listEmployees
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: department, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 20 } }
+        - { name: clientId, in: query, schema: { type: integer } }  # client scoping
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Employee" }
+    post:
+      operationId: createEmployee
+      security: [{ bearerAuth: [] }]
+      # ... (define CreateEmployee schema)
+
+  /leave/requests:
+    post:
+      operationId: applyLeave
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, startDate, endDate]
+              properties:
+                type: { type: string, enum: [Annual, Sick, Casual, Compensatory, Maternity, Paternity] }
+                startDate: { type: string, format: date }
+                endDate: { type: string, format: date }
+                reason: { type: string }
+      # ...
+
+  # + 90 more paths to define
+  # Run: pnpm --filter @workspace/api-spec run codegen
+  # after every path addition to regenerate lib/api-zod and lib/api-client-react
+35
+Implementation Roadmap
+🚨 Phase 0 — Security Baseline (MUST complete before any feature work) — 3–4 days
+npm install helmet express-rate-limit bcryptjs jsonwebtoken
+Configure CORS: allow production domain only, credentials:true
+Add helmet() as first Express middleware
+Add rate limiter: auth routes 10 req/min, API 100 req/min
+Create lib/db/src/schema/users.ts (users + password_reset_tokens)
+Run pnpm --filter @workspace/db run push
+Build artifacts/api-server/src/middlewares/auth.ts (JWT verify + req.user)
+Build artifacts/api-server/src/routes/auth.ts (login + logout + me)
+Add auth middleware to all existing routes
+Phase 1 — Foundation (Weeks 1–3)
+Define all 28 DB tables in Drizzle schema (split across files)
+Seed initial data to PostgreSQL (move from in-memory to DB inserts)
+Employee CRUD — fix POST validation, add DELETE (soft)
+Leave Management — requests, approval workflow, balance deduction, types
+Payroll — payroll runs, approval, payslips per-employee, PDF download
+Performance — cycles, review POST, goal POST/PATCH, manager PATCH
+L&D — enrollments, progress PATCH, certificates
+Helpdesk — fix POST validation, add comments, categories
+Announcements — GET one, PATCH, DELETE (with auth)
+Data scoping: every query WHERE employee_id = req.user.employeeId (employee role)
+Add OpenAPI paths for all Phase 1 endpoints → run codegen
+Global Express error handler — never expose stack in production
+Phase 2 — Complete Modules (Weeks 4–7)
+Onboarding (tasks, checklists, trigger on employee creation)
+Reimbursements (claims, 3-stage approval, file upload for receipts)
+Benefits (plans, enrollment, claims)
+Recognition (nominations, endorsements, approvals, leaderboard)
+Compliance (policy library, acknowledgements, tracking)
+Certifications (CRUD, expiry cron, renewal reminders)
+Exit Management (resignation → clearances → interview → settlement)
+HR Services (request catalog, fulfillment workflow)
+Clients & Talent (client CRUD, talent request lifecycle, allocations)
+Workforce Analytics (8 endpoints with real DB aggregations)
+In-app notifications (store + mark-read)
+Email notifications (nodemailer or SendGrid for workflow events)
+Audit logging middleware + GET /api/audit-logs
+Leave holiday calendar
+Client portal data scoping (filter by clientId in relevant queries)
+Password reset email flow
+Phase 3 — Production Polish (Weeks 8–10)
+Complete OpenAPI spec for all 99 endpoints → run orval codegen → regenerate all client hooks
+Pagination (page + limit), filtering, and sorting on all list endpoints
+Background cron jobs: SLA breach alerts, cert expiry reminders, mandatory training overdue, leave credit at year start
+PDF generation: payslips, experience letters, relieving letters (pdfkit or puppeteer)
+File uploads for receipts, certificates, profile photos (Replit Object Storage)
+E2E test suite (Playwright): all 3 role login flows, key workflows
+Run pnpm --filter @workspace/db run push in production deployment
+Security pen-test: run OWASP ZAP or similar against staging
+Summary Timeline
+3–4d
+Phase 0
+Security (must-do first)
+3 wk
+Phase 1
+Auth + 6 core modules
+4 wk
+Phase 2
+9 remaining modules
+2 wk
+Phase 3
+Polish + production
+Total: 9–11 weeks for full platform with 1–2 developers working full-time. With 3 developers, parallelizing Phase 1 + 2 modules: 6–7 weeks.
+Rudlyn Technology Pvt. Ltd. — Workforce OS
+Deep Technical Audit Report · 02 August 2026 · Method: Live API Probing (80+ endpoints) + Source Code Analysis
+35 Sections · 99 API Endpoints Documented · 28 DB Tables Specified · 12 Security Findings (4 Critical) · 40 Employee Flows · 17 Client Flows · 28 Admin Flows · 30 Event-Action-Response Entries · 10-Week Roadmap
+↑

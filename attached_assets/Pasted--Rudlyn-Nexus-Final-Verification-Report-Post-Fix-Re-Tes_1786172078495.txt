@@ -1,0 +1,54 @@
+# Rudlyn Nexus — Final Verification Report (Post-Fix Re-Test)
+
+**Platform:** workforce-operations-hub.replit.app
+**Purpose:** Re-test the live, republished site against every finding in the three prior reports (`rudlyn-nexus-QA-audit-FINAL.md`, `rudlyn-nexus-billing-model-correction.md`, `rudlyn-nexus-scenario-trigger-test-report.md`) to give a real go/no-go answer.
+
+## Bottom line
+
+**Real, substantial progress — but one launch-blocking issue remains, and it's the most important one.** The developer's fixes for data-consistency, dead buttons, and the billing model genuinely landed and were independently re-verified below. But the single most serious finding from the last pass — **actions don't reliably save** — is still present, confirmed with three fresh, independent repros against the current live build. Everything else can ship once this is fixed; this one can't wait.
+
+---
+
+## 1. CONFIRMED FIXED (independently re-tested against the live site)
+
+| Bug | Original problem | Re-test result |
+|---|---|---|
+| Compliance CTAs (BUG-01) | "Start Now" on Code of Conduct 404'd | ✅ Now opens a real policy page with working content and an "Acknowledge" flow |
+| Headcount/revenue contradiction (BUG-02) | Admin Home showed ₹342.6 Cr MRR against ₹38.42 Cr payroll cost (~8.9x, implausible) | ✅ Admin Home and Billing & Invoices now both show ₹48.6 Cr, which is a realistic ~1.27x margin over the same ₹38.42 Cr payroll — matches the real per-employee margin math from the original audit almost exactly |
+| Employee↔client assignment mismatch (BUG-03) | Priya Sharma showed Tata 1mg in one place, Horizon Foods in another; Karan Mehta showed HDFC Bank in one place, Horizon Foods (different title) in another | ✅ Checked both employees on the Employees directory and Salary Roster — both now consistently show Horizon Foods, and Karan Mehta's title now matches what the client sees (Sr. UI/UX Designer) |
+| Hardcoded "596 days remaining" (BUG-04) | Two unrelated contracts with end dates a year apart both showed identical "596 days remaining" | ✅ HDFC Bank MSA now shows a correctly-calculated "145d left"; the Maruti Suzuki MSA (past its end date) now correctly shows "Expired" instead of a stale countdown |
+| Payment Method self-contradiction (BUG-07) | Page simultaneously said "Setup Required / Method: None" and "Auto-pay: Enabled" | ✅ Now internally consistent: "Setup Required," "Method: None," "Auto-pay: Disabled" all agree |
+| Reimbursements "Invalid Date" (BUG-08) | Monthly History group label rendered the literal text "Invalid Date" | ✅ Now shows proper month labels ("May 2026," "April 2026") |
+| Dead "Download bank file" button (BUG-13) | Clicking produced no response | ✅ Now produces a real confirmation toast ("Bank file downloaded — NEFT/RTGS disbursement file for 8,412 FTEs ready") |
+| Billing model (fixed-per-employee direction) | No visible rate-card; billing appeared driven by a variable/inconsistent dataset | ✅ Salary Roster now has a genuine "Billed rate/mo" column separate from internal CTC, and the resulting margins (~1.2–1.6x across the employees checked) are realistic and consistent with the ~1.27x figure implied by real client data — this is a strong sign the fixed-per-employee billing logic requested has actually been implemented, not just relabeled |
+
+**This is real work, not cosmetic.** Whoever did this went through the actual root data and logic, not just changed labels — the numbers now cross-check against each other correctly, which is a materially different (and harder) fix than what was flagged.
+
+## 2. NOT FIXED — CONFIRMED STILL BROKEN (this is the blocker)
+
+The persistence problem flagged in the previous report is still present. It was re-tested three separate ways against the current live build, using the same method each time: perform the action, confirm the success toast/UI update, navigate away, navigate back, check if it held.
+
+| Action | Result |
+|---|---|
+| Acknowledge the (now-working) Code of Conduct policy as Employee | Toast confirms "Policy acknowledged," button changes to "✓ Acknowledged" — navigate to Dashboard and back, and it's reverted to "I have read and acknowledge this policy," as if nothing happened |
+| Approve Arjun Patra's leave request as Client (Sarah Mitchell) | Same result as the previous audit pass: toast confirms "Sent to HR," navigate away and back (even without logging out), and it's back to "Awaiting Client" |
+| Submit a new reimbursement claim as Employee | Claim appears, count goes 4→5, toast confirms submission — navigate away and back, and the claim is gone entirely, count back to 4 |
+
+**This means the developer's fix for the data-consistency bugs did not touch the underlying persistence/state-management problem** — those are two genuinely separate issues, and only one of them has been addressed. The three re-tests above are new, independent repros against the live build (not a re-read of the old report), so this isn't stale information — it's current.
+
+**What this means practically:** an employee can acknowledge mandatory compliance training, a client can approve a leave request, an employee can file an expense claim — and all three will look successful in the moment and then silently disappear. That's worse than an obvious error, because nobody knows to complain or retry.
+
+## 3. Not re-verified this pass (carried over from prior report, status unconfirmed on current build)
+
+Given the persistence bug is confirmed still present and is the most likely root cause of both, these should be assumed still broken until explicitly re-checked once persistence is fixed:
+- Client-approved leave not reaching HR's second-stage queue
+- New Helpdesk tickets not reaching Admin's queue
+- Silent no-op on the Promotion approval notes field (and the equivalent New Requisition form issue)
+- Employee directory global search returning no results for a name known to be in the roster (search box itself is now interactive, unlike the earlier header-search bug, but returned "No employees match" for "Karan" despite Karan Mehta being on the roster — worth a quick separate look, likely related to the same underlying data-source inconsistency, not confirmed as high-severity)
+
+## 4. Verdict
+
+**Not yet ready to go live.** Ship-blocking reason: reliability of "save" actions. Everything else checked out cleanly and can be considered closed. Recommend:
+1. Fix persistence (see the original scenario-trigger report §1 for the reference-implementation pointer — the Admin Payment Request approval flow was the one workflow that persisted correctly in earlier testing; use it as the template).
+2. Once fixed, re-run the three repros in §2 of this report plus the four items in §3.
+3. Then this platform is genuinely close to go-live — the hard, data-integrity work is done and verified.

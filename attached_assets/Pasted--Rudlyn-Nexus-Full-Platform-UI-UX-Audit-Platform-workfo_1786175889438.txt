@@ -1,0 +1,144 @@
+# Rudlyn Nexus — Full-Platform UI/UX Audit
+
+**Platform:** workforce-operations-hub.replit.app
+**Scope:** Every section, all three roles (Employee, Client/Partner Hub, Admin — including HR, Recruiter and Finance personas), plus a dedicated pass on global search. This is a usability/visual/content-quality audit, distinct from the earlier functional bug list (`rudlyn-nexus-QA-audit-FINAL.md`), the billing-model correction (`rudlyn-nexus-billing-model-correction.md`), and the persistence-bug findings (`rudlyn-nexus-scenario-trigger-test-report.md`, `rudlyn-nexus-FINAL-verification-report.md`). Genuinely new functional/data issues turned up along the way are included here because they were only visible by actually reading every page's numbers against each other.
+
+## Bottom line
+
+The platform looks polished at a glance — strong visual design, sensible information architecture on most individual pages, and (on the finance side) genuinely well-built math. But three things undercut the "production-ready" impression as soon as you look closely: **the global search bar does not search anything, on any role** (it just tacks a dead `?q=` parameter onto whatever page you were already on); **the same person's numbers frequently disagree with themselves from one page to the next** (CTC, payroll status, client assignment); and **the platform's headline scale — "8,412 employees," "248 clients" — is decorative and unsupported by the real underlying data**, which only ever contains about 8–17 real records. None of these are visual polish issues; they are trust-breaking for anyone who clicks two pages in a row and compares numbers.
+
+---
+
+## 1. Search is broken on all three roles — this needs to be fixed first
+
+You asked specifically to check the "search corner," so this goes first.
+
+Every role has a prominent header search bar with role-appropriate placeholder text (Employee: "Search people, campaigns, audiences, policies, documents…"; Client: "Search team, invoices, contracts, services, reports…"; Admin: "Search employees, clients, candidates, invoices…"). Typing a real, in-app term and pressing Enter (or clicking the search icon) does the same thing everywhere: the current page's URL gets a `?q=<term>` suffix appended, and **nothing else happens** — no results page, no filtering, no redirect, no "no results found" state. The content on screen stays exactly what it was before you searched.
+
+Confirmed with three independent tests, one per role:
+
+| Role | Query typed | Expected | Actual |
+|---|---|---|---|
+| Admin (Finance persona, on Payroll Runs) | "Karan" | Employee search results or a filtered list | Stayed on Payroll Runs; URL became `/admin/payroll?q=Karan`; page content unchanged |
+| Employee (Arjun Patra, on Dashboard) | "Payslip" | Navigate to Payslips or show a results list | Stayed on Dashboard; search box reverted to empty; no navigation occurred |
+| Client (Sarah Mitchell, on Home) | "invoice" | Navigate to Billing & Invoices or show results | Landed on **My Team** (`/client/team?q=invoice`) — a page with no relationship to the query at all |
+
+This is worse than the previously-reported issue (search redirecting to an unfiltered Employees directory) — on the current build it does not even do that anymore; it is a complete no-op wearing a working-looking text box and magnifying-glass button. For a workforce platform where "find this person / this invoice / this policy" is a top-3 daily action, this is a launch blocker on its own, separate from the persistence bug already flagged in prior reports.
+
+The local search box on the Admin → Employees page (distinct from the header search) is a separate control and was reported previously as returning "No employees match" for "Karan" despite Karan Mehta being on the roster — worth re-testing once the header search is fixed, since both may share a root cause.
+
+**Recommendation:** wire the header search to an actual query — even a simple client-side filter against the handful of real records the demo has would be enough to demonstrate the feature works. Right now it actively erodes trust because it looks fully built (placeholder text, icon, focus state) and simply doesn't function.
+
+---
+
+## 2. Numbers disagree with themselves across pages — the "decorative scale" problem
+
+Across all three roles, testing the same entity on two different pages repeatedly turned up contradictions. These aren't obscure edge cases — they're front-and-center KPI cards and table rows that a real user would see within their first few clicks.
+
+**The platform's headline scale numbers don't trace back to any real data.** Admin Home reports "Active Clients: 248." The Admin → Records Hub page — the platform's own "centralised read-only data browser," logged in as the same Full Admin — reports "Client Engagements: 8." Every place in the app that shows real, drillable client data (Revenue by Client, FTE Utilisation by Client, the Employees directory, Recruitment) only ever surfaces the same 7–8 clients (Horizon Foods, HDFC Bank, Maruti Suzuki, Tanishq, Zomato, Swiggy, Tata 1mg). The Executive Reports page's "Revenue by Client" chart lists exactly 7 clients whose figures sum to precisely ₹48.6 Cr — the platform's entire reported MRR. In other words, "248 clients" and "8,412 employees" are hardcoded headline dressing sitting on top of a real dataset of roughly 8 clients and 10–17 employees. This explains several of the smaller inconsistencies below — anything that tries to reconcile the "real" 8-client data against the "decorative" 248-client data will disagree with itself.
+
+**The same employee's CTC is different on two Admin pages.** Arjun Patra (RUD-2024-0847) shows CTC ₹38.5L on the Admin → Employees directory and on Records Hub, but ₹28.0L on the Admin → Salary Roster page — for the identical employee ID, viewed by the identical Full Admin login, in the identical session. Priya Sharma shows the same pattern: ₹28.2L (Employees/Records Hub) vs ₹22.0L (Salary Roster). This is a ~35% discrepancy on the single number a Finance or HR user would most want to trust.
+
+**An employee's assigned client differs depending on which page you're on — again.** This exact bug class (BUG-03 in the original QA audit) was confirmed fixed for Priya Sharma and Karan Mehta in the last verification pass. It has now reappeared on a different employee: Vikram Singhania shows as "Sr. Copywriter · Horizon Foods" on the Client (Horizon Foods) team roster and salary pages, but as "Content QA Lead · Zomato" on the Admin Salary Roster. Same employee ID (RUD-2023-0891), two different clients and two different job titles. This strongly suggests the earlier fix patched specific records rather than the underlying data-join, and the same class of bug will keep resurfacing on other employees until the root cause is addressed.
+
+**Two tables on the same Admin page disagree about the same payroll cycle.** On Admin → Client (Horizon Foods) → Salaries, the top "Compensation register" table marks Arjun Patra's May 2026 pay as **PAID** and Sneha Reddy's as **PROCESSING**. The second table directly below it — labelled "Real-time disbursement status" for the identical May 2026 cycle — marks Arjun Patra as **Processing** and Sneha Reddy as **Scheduled**. The page's own header stat ("5/8 credited") only reconciles with the second table, meaning the first table's status column is stale or wired to a different source than the rest of the page.
+
+**Certification "Active" status doesn't check the actual expiry date.** Employee → Certifications shows three credentials labelled **ACTIVE** with negative day-counts — "AWS Solutions Architect Associate: ACTIVE, -358d left" (expired Aug 2025), "Google Cloud Professional Data Engineer: ACTIVE, -19d left" (expired Jul 2026), "CSM: ACTIVE, -540d left" (expired Feb 2025). The header stat "Active Certs: 5, Expired: 1" only counts the one credential (Salesforce) that happens to display the EXPIRED badge correctly. By the page's own displayed expiry dates, 3 of the 5 "active" credentials have actually lapsed. This is a real logic bug (status badge isn't comparing expiry date to current date), not a display quirk, and it misrepresents an employee's actual compliance/credential status — the exact kind of thing a client or HR reviewer would rely on.
+
+**Learning Hub's "In Progress" counter undercounts by one.** The "Continue Learning" section lists 4 courses each below 100% complete (AI for Marketers 70%, POSH 65%, AWS Solutions Architect 35%, Cybersecurity 40%), but the header stat card reads "In Progress: 3."
+
+**My Documents' summary cards don't add up to the total.** "Total Documents: 16," "Available: 14," "Processing: 1" — that's 15, leaving the one "Pending" document (Experience Letter, status "Request") uncounted in any bucket.
+
+**A promotion approval note's invoice line item disagrees with itself.** On Admin → Recruitment, the Adobe Marketo Engage certification line item describes "$815 · 3-day live programme" in its body text, but the amount field beside it reads "$810."
+
+None of these are catastrophic individually, but taken together they establish a pattern: **any number that should be identical across two views of the same record has roughly a 1-in-3 chance of not being identical.** That's the single most important thing for engineering to internalize — spot-fixing each instance won't help; the underlying data layer needs a single source of truth per entity (per-employee CTC, per-employee client assignment, per-invoice status) that every page reads from.
+
+---
+
+## 3. Navigation and information architecture
+
+**A primary sidebar link 404s.** Client role → "Talent Sourcing" (under the Virtual GCC section) navigates to `/client/talent-sourcing`, which renders the app's own "That route isn't on the map" 404 page. This isn't a guessed URL — it's what clicking the actual nav item does. It's the only broken primary nav link found across all three roles, but it's a clean, easily-reproduced one.
+
+**Two differently-named sidebar items load identical content.** Admin → "Executive Dashboard" (under Overview) and Admin → "Reports & Analytics" (under Governance) both route to `/admin/reports` and render the same "Executive Reports & Analytics" page. Either these were meant to be different pages and one was never built, or one of the two nav entries should be removed — right now a user has no way to know the two labels mean the same thing until they click both.
+
+**The 404 page shows the wrong role's shortcuts.** Hitting a broken route while logged in as Client (Sarah Mitchell) or Admin (Vikram Singh) still shows the 404 page's "Popular" quick links and "Where would you like to go?" cards from the *Employee* experience — "Apply Leave," "View Payslips," "My Profile," "Org Chart" — none of which apply to a Client or Admin user. The header above it is correctly role-branded ("PARTNER HUB · VIRTUAL GCC · HORIZON FOODS…"), so only the error page's body content was never made role-aware.
+
+**"Reviews & Ratings" and "My Client Ratings" are named too similarly for what they are.** Both live under Growth & Talent, both use a star icon, and the names read as near-duplicates. In practice they're clearly different things once opened (internal manager/self-review cycle vs. quarterly client-submitted scores), but the sidebar gives no hint of that distinction — a user skimming the nav has no way to guess which one has their latest client feedback.
+
+**Role-permission text leaks raw route slugs.** Admin → Admin Users & Roles → "Role definitions" lists what each role can access, and the HR and Finance role descriptions mix properly-capitalized labels ("Employees," "Policies," "Workspace Settings") with raw internal identifiers dropped in unformatted — "timesheet," "bank-accounts," "hr-promotions," "reimbursements," "payment-methods," "payment-requests." This is the one place in the whole audit where an internal route key visibly leaked into user-facing copy.
+
+**Recruiter's actual access doesn't match its documented access.** The same Role Definitions panel states Recruiter gets "Recruitment, Onboarding, Workspace Settings. No clients, finance or admin home." Logging in as the Recruiter persona (Neha Gupta) shows a sidebar with a "Clients" section containing "Talent Requests" — which the role's own documentation says shouldn't be there. Either the permission model or its description is wrong; for a platform whose entire pitch is compliance and access control, this is worth reconciling. (HR and Finance personas, by contrast, matched their documented scope exactly.)
+
+**The hamburger-only sidebar (no persistent rail) adds friction at this scale.** Every role has 20–28 sidebar items grouped into 4–7 sections, but the sidebar is a full-screen overlay that must be explicitly opened and closed for every single navigation — there's no persistent left rail, no pinning, no recently-visited list. For an app this deep, that's a lot of extra clicks for routine navigation.
+
+---
+
+## 4. Content and personalization — the "wrong persona template" pattern
+
+This is the most surprising finding of the pass, and it recurs on five separate Employee pages, which rules out coincidence: **Arjun Patra's profile says "Sr. Marketing Manager," but a large fraction of his personalized content is templated for a software engineer.**
+
+- **Reviews & Ratings:** "Promotion Readiness: Ready for Staff Engineer track — recommend next cycle."
+- **Nexus AI Workspace:** a quick-action tile reads "Code Review Help — PR summaries, arch review."
+- **Workforce Analytics:** Skills Proficiency lists "React / TypeScript 92%," "AWS Architecture 78%"; Goals include "AWS Security Specialty Cert," "Lead 2 delivery reviews," "Mentor 2 junior engineers."
+- **Certifications Portfolio:** 5 of 6 listed credentials are cloud/engineering certs (AWS ×2, Google Cloud, CSM, TOGAF); only one (Salesforce Marketing Cloud) is marketing-relevant, and it's the one marked expired.
+- **Learning Hub:** Skill Gap Analysis tracks Kubernetes, Python, AWS DevOps, React; "AI Picks For You" recommends "Advanced React Patterns — Popular in your dept," where "your dept" is Marketing.
+
+By contrast, Recognition Hub, My Promotion, and My Client Ratings are all correctly marketing/brand-flavored for the same employee — so the personalization engine clearly *can* target the right domain, it just wasn't applied consistently everywhere. Whoever seeded this demo data appears to have started from an engineer persona template and only partially reskinned it as a marketing manager. This matters beyond cosmetics: it's the kind of thing a prospective client evaluating the platform live would notice within minutes and reasonably conclude the personalization isn't real.
+
+**CSR pages show unrelated companies as "supporters."** Client role → CSR · Education's "Real impact" testimonials each carry a "Supported by [Company]" credit — Hexaware Technologies, Mphasis Ltd., Zensar Technologies — none of which is the logged-in client (Horizon Foods). These are real, named, unrelated companies attributed as CSR supporters on a page the client is meant to feel personally invested in; it reads as generic stock content that was never scoped to the client viewing it.
+
+**A client-facing notification arrives already stale.** Client → Notifications shows "MSA renewal window opening… your 24-month MSA renews on 1 Apr 2026" as a 5-day-old notification, sent after the renewal date it's announcing had already passed (the app's internal "now" is consistently ~May 2026, confirmed independently via the Partnership Profile's "25 months since Apr 2024" tenure calculation). The same MSA and its paired DPA are shown as "RENEWING" on the Contracts & SOWs page despite already being past their stated end date — "renewing soon" undersells what should probably read as "renewal overdue."
+
+**The date-freshness problem recurs across unrelated features.** Several pages format their "current/upcoming" content around a fixed May 2026 authoring date that doesn't track the app's actual live clock: eFacility's "My Upcoming Bookings" are all dated mid-May with "Confirmed" status; Rudlyn Cares' "Upcoming Events" are all mid-to-late May; Policies' compliance due-dates ("Due: May 20," "Jun 30") sit alongside a "Wellness" insurance card reading "Policy Year: Apr 2025 – Mar 2026" — a policy year that, on the app's own internal clock, ended weeks ago. None of these are individually severe, but together they show the same root cause as the certification-status bug above: some fields are computed live against the real clock, others are static content authored assuming "today" is permanently May 2026, and the two increasingly don't agree with each other.
+
+---
+
+## 5. Visual and layout consistency
+
+**Dashboard "hero carousel" pattern eats the fold on Employee and Client.** Both the Employee Dashboard/App Center and the Client Home open with a large auto-rotating marketing carousel plus 4 promo cards ("We protect your career," "Your Global Workforce Partner," etc.) before any actionable content appears. It's well-designed as marketing copy, but it pushes real work (tasks, approvals, alerts) below the fold on the page a user is likely to open most often. The Admin Home, by contrast, is dense and functional with zero marketing chrome — a reasonable choice for an ops-focused audience, but it means the three roles currently follow two entirely different dashboard philosophies with no stated rationale for the split.
+
+**Search placeholder text is inconsistent in quality.** Client's placeholder ("Search team, invoices, contracts, services, reports…") is well-matched to that role. Employee and Admin both use marketing-flavored language — "Search people, campaigns, audiences, policies, documents…" — that doesn't fit an HR/workforce portal (there's no "campaigns" or "audiences" concept anywhere in the Employee or Admin nav). Worth normalizing all three to plainly describe what's actually searchable in that role — moot until search itself is fixed (§1), but should be done at the same time.
+
+**Header branding tagline is inconsistent between the sidebar and the top bar.** The sidebar consistently reads "WORKFORCE OS," while the top header on several Employee pages reads "MARTECH WORKFORCE OS" — a small but noticeable mismatch in how the product describes itself within the same screen.
+
+**Notification bell and quick-add "+" both force full navigation, with no lightweight preview.** Clicking either icon in the top bar navigates away entirely (to `/notifications` or `/create`) rather than opening a dropdown/panel. This is a valid design choice, but it means checking "do I have anything new" always costs a full page load and a "back" action, where most comparable products (email, Slack-style tools) offer an at-a-glance preview first.
+
+**Iconography mixes styles inconsistently.** Helpdesk's category tiles (IT & Access, Payroll & Finance, HR & Benefits, Facilities, Procurement, Training) use raw emoji (💻💰🏥🏢📦🎓) while the rest of the app — including the rest of this same page — uses a consistent SVG icon set. It's a small but visible break in the design system.
+
+**Announcements page has inconsistent chip coloring and a stray punctuation bug.** Category chips render in a rainbow of unrelated colors with no apparent mapping to category meaning, and one byline renders as "Basanti Patra — · 3 min read" — a stray em-dash with nothing between it and the following separator, suggesting a missing "read time" or "role" field that silently dropped out.
+
+**My Promotion shows raw ISO date strings where every other page humanizes dates.** "Recommended by Sarah Mitchell on 2026-05-08" and "Effective Date: 2026-07-01" appear as unformatted ISO strings, while comparable dates elsewhere in the same role (Notifications, Policies, Certifications) are consistently rendered as "May 8, 2026" / "May 20" style.
+
+**Skill-pill styling is inconsistent on My Profile.** "Technical Skills" render as plain gray pills while "Leadership & Soft Skills" render in color — no functional difference between the two categories that would explain the styling split.
+
+**Project status badges don't visually reflect their own state.** On Projects, "Project Nexus Alpha" carries both a "GREEN" status badge and an "Engagement Ended" badge simultaneously, but its progress bar renders in full, undimmed active-looking color — a user scanning the page by color alone would read it as a healthy, ongoing project. (This pairs with an already-flagged data bug: the same project is shown with active, currently-logged timesheet hours on the Timesheet page despite being marked "Engagement Ended" here.)
+
+---
+
+## 6. What's genuinely well built — call these out, don't just fix bugs
+
+It would be a mistake to read this report as "everything is broken." Several pages are not just functional but mathematically airtight under scrutiny, and are worth pointing to as the standard the rest of the app should be brought up to:
+
+- **Client → Billing & Invoices** is the strongest page in the entire platform. It explicitly states "Fixed monthly rate per engaged FTE — independent of hours logged" and "Timesheet hours have no effect on billing," and every number on the page reconciles: monthly subtotal ($25,476) matches the Team page's spend exactly; 5 months of paid invoices sum precisely to "Paid YTD $126.0K." This confirms the billing-model correction requested earlier in this engagement was implemented correctly and thoroughly, not just relabeled.
+- **Client → My Team / Salary Roster** shows a real, consistent per-level rate card (L3 $1,786/mo, L4 $2,976/mo, L5 $4,405/mo) with utilisation, rating, and spend totals that all cross-check correctly.
+- **Client → Continuous Talent Development** — every stat (226 hrs YTD, 74 delivered, $5.7K invested, 8 programs/4 in progress) reconciles exactly against the itemized program list below it.
+- **Client → GCC Compliance** — "90% compliant, 9/10 areas current" matches the itemized statutory checklist precisely.
+- **Employee → Investments & Tax** — both the tax-declaration total and the Flexible Benefit Plan utilisation figures reconcile to the cent/rupee against their itemized breakdowns.
+- **Admin → Admin Users & Roles** — every summary stat (7 total, 6 active, 1 Full Admin, 2 Recruiters, 4 HR+Finance) matches the user table exactly.
+- **Employee → Policies** — pending/completed/total counts all reconcile against the compliance checklist and category breakdown.
+- **HR and Finance persona role-scoping** is implemented correctly and matches its documented permissions exactly (Recruiter is the one exception, noted in §3).
+
+---
+
+## 7. Priority recommendations
+
+1. **Fix the header search on all three roles.** This was explicitly called out as a must-check area and is currently a complete no-op. Even a simple client-side filter against existing records would be a major improvement over the current dead text box.
+2. **Establish one source of truth per entity** (employee CTC, employee↔client assignment, invoice/payroll status) that every page reads from, rather than fixing each mismatch as a one-off. The Vikram Singhania client-mismatch recurrence proves the last round of fixes patched symptoms, not the underlying join.
+3. **Fix the Certifications active/expired logic** to compare against the real current date — right now it's misreporting compliance status, which is a credibility risk if a client or auditor ever looks at it.
+4. **Fix the broken "Talent Sourcing" sidebar link** and reconcile the duplicate Executive Dashboard/Reports & Analytics routes.
+5. **Decide on real vs. decorative scale numbers.** Either seed enough real client/employee records to justify "8,412 employees / 248 clients," or dial the headline stats down to match the ~8-client, ~17-employee dataset that actually exists — the current gap will be obvious to any evaluator who clicks past the first page.
+6. **Reconcile Recruiter's actual sidebar access with its documented permissions.**
+7. **Make the 404 page role-aware**, and once search is fixed, re-word the Employee/Admin search placeholders to match what's actually searchable there (mirroring the Client placeholder, which is already correct).
+8. Lower-priority polish: humanize the ISO dates on My Promotion, fix the Announcements byline separator bug, replace Helpdesk's emoji icons with the app's standard icon set, and dim/mute status indicators for ended engagements (Project Nexus Alpha) so color-scanning the page gives an accurate signal.
+
+This report should be read alongside `rudlyn-nexus-FINAL-verification-report.md` — that report's #1 blocker (actions not reliably persisting) is still the single most urgent fix ahead of go-live. This report's #1 finding (search not working) is the second most urgent, because it's the other feature a real user reaches for constantly and would notice is broken within their first session.

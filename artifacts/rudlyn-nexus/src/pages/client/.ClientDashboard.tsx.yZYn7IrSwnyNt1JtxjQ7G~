@@ -1,0 +1,97 @@
+import EmpowerHome, { Tile, Slide, Pulse, Pillar, Recognition } from "@/components/home/EmpowerHome";
+import {
+  Users, BarChart3, ClipboardCheck, Receipt, FileText, Briefcase, UserPlus,
+  GraduationCap, ShieldCheck, TrendingUp, Award, Star, Bell, Building2, Wallet,
+  Settings, LifeBuoy, Sparkles, ListChecks, Megaphone, FolderOpen, Mail,
+  Gauge, Layers, Globe2, HeartHandshake
+} from "lucide-react";
+
+const PULSES: Pulse[] = [
+  { label: "Performance index",   value: "94 / 100", delta: "+3 MoM",  hint: "Across all embedded FTEs",          tone: "cyan"    },
+  { label: "Compliance posture",  value: "100%",     delta: "0 gaps",  hint: "PF · ESI · PT · LWF · TDS · DPDP",  tone: "emerald" },
+  { label: "Time-to-shortlist",   value: "6 days",   delta: "−2 days", hint: "Avg across 5 open roles",           tone: "gold"    },
+  { label: "Run-rate",            value: "₹1.85 Cr", delta: "Stable",  hint: "Monthly · Phase 4 / 6",             tone: "violet"  },
+];
+
+const PILLARS: Pillar[] = [
+  { title: "Outcome ownership",       desc: "Every engagement is measured on business KPIs — not just FTE hours. We win when you win.", icon: Gauge,         tone: "cyan",    href: "/client/reports"  },
+  { title: "Full-stack MarTech",      desc: "Strategy, engineering, data, integration and run support — one accountable partner across your stack.", icon: Layers,    tone: "gold",    href: "/client/services" },
+  { title: "Compliance on autopilot", desc: "Rudlyn is the legal employer — statutory filings, payroll and DPDP processing handled end-to-end.", icon: ShieldCheck, tone: "emerald", href: "/client/compliance" },
+  { title: "Built to scale globally", desc: "Talent across 14 markets, ready to embed within 21–35 days. Grow without rebuilding the bench.", icon: Globe2,      tone: "violet",  href: "/client/growth"   },
+];
+
+const RECOGNITIONS: Recognition[] = [
+  { badge: "Cert",  title: "TRUSTe Enterprise Privacy",        source: "TrustArc · 3rd year"   },
+  { badge: "ISO",   title: "ISO 27001 — Information Security", source: "Audit-ready posture"   },
+  { badge: "DPDP",  title: "DPDP-compliant data processor",    source: "Per your DPA"          },
+  { badge: "Award", title: "Best Employer 2026",               source: "ET HR Summit"          },
+  { badge: "SLA",   title: "98.6% on-time delivery",           source: "FY26 client scorecard" },
+  { badge: "NPS",   title: "Client NPS 72",                    source: "H2 FY26 review"        },
+];
+
+const SLIDES: Slide[] = [
+  {
+    eyebrow: "Trust & Privacy",
+    title: "Reaffirming our commitment to data protection and privacy",
+    subtitle: "Rudlyn achieves TRUSTe Enterprise Privacy Certification for the third consecutive year, with zero findings — your data and your team's data are governed end-to-end.",
+    caption: "Rudlyn achieves TRUSTe Enterprise Privacy Certification",
+    partner: "TrustArc", partnerSub: "Certified · 2026",
+  },
+  {
+    eyebrow: "Your Engagement",
+    title: "Operating Phase active — your Rudlyn team is in steady-state delivery",
+    subtitle: "8 embedded FTEs across 6 functions, ₹1.85 Cr monthly run-rate, 94/100 performance index. Q1 FY26 business review on Jul 12.",
+    caption: "Six-Phase Engagement · Phase 4 of 6 · Operations",
+    partner: "94 / 100", partnerSub: "Performance index · MoM ↑",
+  },
+  {
+    eyebrow: "Compliance",
+    title: "100% statutory compliance maintained for your embedded workforce",
+    subtitle: "PF, ESI, PT, LWF, gratuity, TDS — all filings on time. DPDP-ready data processing under your DPA. Quarterly compliance certificate available.",
+    caption: "Rudlyn is your Employer of Record · DPDP processor",
+    partner: "DPDP · ISO 27001", partnerSub: "Audit-ready posture",
+  },
+  {
+    eyebrow: "Talent Sourcing",
+    title: "5 open roles in your pipeline — average time-to-shortlist 6 days",
+    subtitle: "Performance Marketer, MarTech Engineer, Sr. Data Analyst, Brand Strategist and CRM Lead. Sourced from Rudlyn's curated MarTech network.",
+    caption: "Rudlyn Talent Network · 4,200+ vetted MarTech professionals",
+    partner: "21–35 day SLA", partnerSub: "Role level dependent",
+  },
+];
+
+const TILES: Tile[] = [
+  { title: "My Team",          icon: Users,         href: "/client/team",            subtitle: "Onboarded talent",      desc: "All Rudlyn FTEs embedded with your brand — utilisation, ratings & EOR status" },
+  { title: "Dashboards",       icon: BarChart3,     href: "/client/reports",         subtitle: "Insights & reports",    desc: "Executive reports, ROAS, performance & business reviews" },
+  { title: "Approvals",        icon: ClipboardCheck,href: "/client/approvals",       subtitle: "Approvals & tasks",     desc: "Pending timesheet, expense, leave and WFH approvals from your team" },
+  { title: "Billing",          icon: Receipt,       href: "/client/billing",         subtitle: "Invoices & payments",   desc: "View, download and pay your monthly Rudlyn invoices" },
+  { title: "Contracts",        icon: FileText,      href: "/client/contracts",       subtitle: "MSA & SOWs",            desc: "Active contracts, addenda, renewals and signed documents" },
+  { title: "Services",         icon: Briefcase,     href: "/client/services",        subtitle: "Active services",       desc: "Workforce Operations + MarTech Delivery — what Rudlyn ships for your brand" },
+  { title: "Talent Sourcing",  icon: UserPlus,      href: "/client/talent-requests", subtitle: "Hire new roles",        desc: "Open requisitions, sourcing pipeline & raise a new role request" },
+  { title: "Development",      icon: GraduationCap, href: "/client/development",     subtitle: "L&D programs",          desc: "Certifications, leadership programs & per-FTE learning leaderboard" },
+  { title: "EOR & Compliance", icon: ShieldCheck,   href: "/client/compliance",      subtitle: "Statutory posture",     desc: "Rudlyn as legal employer · PF, ESI, PT, LWF, gratuity & DPDP processor" },
+  { title: "Growth",           icon: TrendingUp,    href: "/client/growth",          subtitle: "Engagement growth",     desc: "Plan team expansion, new pillars & engagement uplift" },
+  { title: "Promotions",       icon: Award,         href: "/client/promotions",      subtitle: "Promotion requests",    desc: "Promotion nominations, level reviews & approvals from your reportees" },
+  { title: "Ratings",          icon: Star,          href: "/client/ratings",         subtitle: "Performance ratings",   desc: "Quarterly performance ratings & 360° feedback for embedded FTEs" },
+  { title: "Notifications",    icon: Bell,          href: "/client/notifications",   subtitle: "Updates & alerts",      desc: "All Rudlyn communications, reports and reminders in one inbox" },
+  { title: "Company Profile",  icon: Building2,     href: "/client/profile",         subtitle: "Brand workspace",       desc: "Your company details, GST/PAN, billing entities & key contacts" },
+  { title: "Salary Roster",    icon: Wallet,        href: "/client/salaries",        subtitle: "FTE compensation",      desc: "Per-FTE CTC breakdown, monthly billing and pay status (transparent)" },
+  { title: "CSM Support",      icon: LifeBuoy,      href: "/client/support",         subtitle: "Talk to your CSM",      desc: "Reach Ishaan Verma — escalations, advisory & quarterly reviews" },
+  { title: "Settings",         icon: Settings,      href: "/client/settings",        subtitle: "Workspace settings",    desc: "Manage seats, notifications, billing preferences & workspace controls" },
+  { title: "Reports",          icon: FolderOpen,    href: "/client/reports",         subtitle: "Download centre",       desc: "Monthly statements, performance packs & compliance certificates" },
+  { title: "Six-Phase Model",  icon: Sparkles,      href: "/client/services",        subtitle: "Engagement journey",    desc: "Sourcing → Onboarding → Integration → Operations → Development → Performance" },
+  { title: "Action Items",     icon: ListChecks,    href: "/client/approvals",       subtitle: "What needs you",        desc: "Decisions awaiting your sign-off — approvals, invoices & promotions" },
+  { title: "Announcements",    icon: Megaphone,     href: "/client/notifications",   subtitle: "Rudlyn updates",        desc: "Latest from Rudlyn leadership and your engagement team" },
+  { title: "Contact CSM",      icon: Mail,          href: "/client/support",         subtitle: "Email Ishaan Verma",    desc: "Direct line to your Client Success Manager — replies within 4 working hours" },
+];
+
+export default function ClientDashboard() {
+  return (
+    <EmpowerHome
+      appCenterTitle="Rudlyn app center"
+      slides={SLIDES}
+      tiles={TILES}
+      initiallyShown={14}
+    />
+  );
+}

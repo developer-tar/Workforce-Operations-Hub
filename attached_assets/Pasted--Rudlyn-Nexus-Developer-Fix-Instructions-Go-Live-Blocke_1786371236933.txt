@@ -1,0 +1,57 @@
+# Rudlyn Nexus — Developer Fix Instructions (Go-Live Blockers)
+
+**Platform:** workforce-operations-hub.replit.app
+**Status:** 2 fixes required before go-live. Everything else audited clean.
+
+---
+
+## Bug 1 — Payroll "Mark Paid" doesn't persist
+
+**Where:** Admin Console → Payroll → Payroll Runs
+**Who can hit it:** Full Admin, Finance persona
+
+**Steps to reproduce:**
+1. Log in as Admin, go to Payroll Runs for any cycle with employees still "Processing."
+2. Click "Mark Paid" (or "Mark All Credited") on a per-employee line — e.g. Arjun Patra, May 2026.
+3. Observe: success toast, row updates to "Credited" with a new UTR reference, header counter increments (e.g. "5/8 credited" → "6/8 credited").
+4. Reload the page (or navigate away and back).
+5. **Bug:** the row has reverted to "Processing," the UTR reference is gone, counter is back to "5/8 credited."
+
+Reproduced twice, identical result both times.
+
+**Expected:** the status change and UTR reference should persist to the database, same as every other save action on the platform.
+
+**Likely cause:** the UI update on this specific action is optimistic/local-state only — it's not calling (or not awaiting/committing) a backend write. Compare against Admin → Helpdesk Management → resolve ticket, which *does* persist correctly through reload; that handler is the reference implementation for what "Mark Paid" should be doing.
+
+**Fix:** wire "Mark Paid" / "Mark All Credited" to an actual persisted update (server-side status + UTR write), not just local UI state. After fixing, verify with: mark paid → hard reload → status still "Credited" with UTR intact.
+
+---
+
+## Bug 2 — Client role "Sign out" does nothing
+
+**Where:** Client / Partner Hub → account dropdown (top right) → "Sign out"
+**Who can hit it:** Client role only (confirmed Employee role sign-out works correctly)
+
+**Steps to reproduce:**
+1. Log in as a Client user (e.g. Sarah Mitchell).
+2. Click the account menu (top right) → "Sign out."
+3. **Bug:** the dropdown just closes. No redirect, no network request fires (confirmed via network monitor — zero requests to any logout/session endpoint), no console error. The session stays fully active; refreshing or revisiting the root URL drops the user straight back into their dashboard, still logged in.
+
+Reproduced twice, identical result both times.
+
+**Control test:** Employee role sign-out (Arjun Patra → account menu → Sign out) works correctly — it navigates to `/sign-out`, shows "You've been signed out / Session ended securely," and redirects to `/login` after ~2s, with tokens actually revoked. So the backend sign-out flow itself is fine; it's specifically the Client role's button that isn't wired to it.
+
+**Likely cause:** the Client persona's account-menu "Sign out" click handler either isn't calling the same sign-out action as the Employee menu, or is only closing the dropdown (e.g. a stopPropagation/onClick mismatch, or it's still pointing at a stub/placeholder handler).
+
+**Fix:** point the Client role's "Sign out" menu item at the same sign-out flow used by Employee (navigate to `/sign-out`, revoke tokens, redirect to `/login`). After fixing, verify: sign out as a Client user → confirm `/sign-out` page appears → confirm redirect to `/login` → confirm root URL no longer auto-logs back in.
+
+*(Worth a quick check on Admin's sign-out too while in this area, since it wasn't part of this test pass — same pattern likely applies or is likely fine, but confirm.)*
+
+---
+
+## Suggested order
+
+1. Fix Payroll persistence (Bug 1) — higher severity, it's a financial record.
+2. Fix Client sign-out (Bug 2) — security/session hygiene issue, especially relevant on shared devices.
+3. Smoke test both per the verification steps above.
+4. Go live.

@@ -1,0 +1,592 @@
+I want to build a COMPLETE ENTERPRISE WORKFORCE OPERATING SYSTEM for Rudlyn Technology Private Limited.
+
+The platform name is:
+
+RUDLYN NEXUS
+
+This platform should visually and structurally feel inspired by:
+
+* Virtusa Empower
+* Microsoft Viva
+* Workday
+* ServiceNow Employee Center
+* Deloitte internal platforms
+* Accenture internal workforce systems
+
+IMPORTANT:
+I do NOT want:
+
+* a startup SaaS dashboard
+* a CRM design
+* a bootstrap admin template
+* a KPI analytics dashboard
+* a dribbble concept UI
+* a generic HRMS portal
+
+I want:
+A REAL GLOBAL ENTERPRISE WORKFORCE PLATFORM.
+
+The final experience should psychologically feel:
+“Thousands of employees use this platform every day for operations, delivery, approvals, learning, finance, compliance and collaboration.”
+
+========================================================
+PLATFORM CORE CONCEPT
+=====================
+
+Rudlyn Nexus is NOT a dashboard.
+
+It is:
+A Workforce Operating System.
+
+This platform should act as:
+
+* enterprise app center
+* employee operating workspace
+* operational workflow hub
+* talent ecosystem
+* delivery operations layer
+* collaboration environment
+* compliance and governance system
+
+The UI should feel:
+
+* operational
+* enterprise-grade
+* realistic
+* structured
+* mature
+* information-dense
+* globally scalable
+
+========================================================
+DESIGN LANGUAGE
+===============
+
+TARGET VISUAL STYLE:
+
+* Enterprise minimalism
+* Compact operational layout
+* White enterprise surfaces
+* Deep navy enterprise headers
+* Subtle gradients
+* Thin dividers
+* Mature typography
+* Soft shadows
+* Structured spacing
+* Clean hierarchy
+* Workflow-first design
+
+USE:
+
+* Deep navy (#0B1F3A)
+* Enterprise blue (#155EEF)
+* Cyan accents
+* Grey enterprise backgrounds
+* White surfaces
+* Thin borders
+* Subtle operational indicators
+
+AVOID:
+
+* colorful startup gradients
+* flashy SaaS UI
+* fintech-style cards
+* giant KPI widgets
+* oversized spacing
+* dribbble effects
+* too much glassmorphism
+* dashboard feel
+* profile/resume feel
+
+========================================================
+PLATFORM LAYOUT STRUCTURE
+=========================
+
+DESKTOP LAYOUT:
+
+---
+
+## LEFT ENTERPRISE SIDEBAR
+
+Compact enterprise sidebar.
+
+Style:
+
+* minimal
+* clean
+* structured
+* operational
+* professional
+* slightly dense
+
+Include:
+
+========================================================
+OVERVIEW
+========
+
+* App Center
+* Dashboard
+* My Profile
+* Org Chart
+* Announcements
+
+========================================================
+WORK
+====
+
+* Projects
+* My Tasks
+* Delivery Ops
+* Sprint Board
+* Client Workspace
+* Collaboration Hub
+* Calendar
+* Meetings
+* Timesheet
+* Timesheet History
+
+========================================================
+PAYROLL & FINANCE
+=================
+
+* Payroll Overview
+* Payslips
+* Tax Center
+* Reimbursements
+* Bank Details
+* Compensation
+* Variable Pay
+* Benefits Wallet
+* Expense Claims
+
+========================================================
+GROWTH & TALENT
+===============
+
+* Performance Goals
+* Reviews & Ratings
+* Promotion Track
+* Learning Hub
+* Courses
+* Certifications
+* Career Path
+* Internal Jobs
+* Talent Marketplace
+* Skill Matrix
+* Mentorship
+
+========================================================
+HR & SELF SERVICE
+=================
+
+* Leave Balance
+* Apply Leave
+* Attendance
+* Holidays
+* Insurance
+* Claims
+* Wellness
+* Benefits
+* HR Services
+* Documents
+* Policies
+* Helpdesk
+* Assets
+* Exit / Resign
+
+========================================================
+KNOWLEDGE & AI
+==============
+
+* Knowledge Base
+* AI Workspace Assistant
+* AI Daily Brief
+* Company Wiki
+* Process Library
+* Compliance Center
+
+========================================================
+BOTTOM
+======
+
+* Settings
+* Support
+* Logout
+
+========================================================
+TOP NAVIGATION BAR
+==================
+
+TOP BAR MUST FEEL LIKE:
+Virtusa Empower + Microsoft enterprise ecosystem.
+
+Include:
+
+LEFT:
+
+* Workspace switcher
+* Enterprise breadcrumb
+* Context label
+
+CENTER:
+
+* GLOBAL ENTERPRISE SEARCH
+
+Search placeholder example:
+“Search apps, people, documents, tickets, projects…”
+
+RIGHT:
+
+* Notifications
+* Approvals
+* Meetings
+* AI assistant
+* Calendar
+* Quick create
+* Profile menu
+
+Search must feel:
+GLOBAL ENTERPRISE SEARCH,
+not local page search.
+
+========================================================
+MAIN APP CENTER PAGE
+====================
+
+THIS IS THE MOST IMPORTANT PAGE.
+
+This page should feel EXACTLY like:
+Virtusa Empower App Center.
+
+========================================================
+APP CENTER STRUCTURE
+====================
+
+---
+
+SECTION 1:
+ENTERPRISE ANNOUNCEMENT HERO
+----------------------------
+
+Large enterprise banner carousel.
+
+Examples:
+
+* company announcements
+* compliance updates
+* security notices
+* AI transformation updates
+* quarterly townhall
+* policy updates
+* delivery achievements
+
+Design:
+
+* clean white enterprise banner
+* subtle graphics
+* large typography
+* enterprise layout
+* no marketing website feel
+
+========================================================
+SECTION 2:
+OPERATIONAL STATUS STRIP
+========================
+
+Compact operational metrics:
+
+* approvals pending
+* active programmes
+* delivery risks
+* meetings today
+* compliance alerts
+* learning deadlines
+* tasks due
+* utilization
+* open escalations
+
+IMPORTANT:
+These must NOT look like dashboard KPIs.
+
+They should feel:
+LIVE ENTERPRISE OPERATIONS.
+
+========================================================
+SECTION 3:
+APP CENTER GRID
+===============
+
+THIS IS THE CORE EXPERIENCE.
+
+Build enterprise app tiles EXACTLY inspired by Virtusa Empower.
+
+Tile design:
+
+* compact enterprise tiles
+* top gradient header area
+* abstract enterprise patterns
+* enterprise icons
+* operational descriptions
+* metadata
+* active states
+* subtle hover
+
+Tiles should feel:
+like REAL enterprise applications.
+
+NOT:
+dashboard widgets.
+
+========================================================
+APP TILE EXAMPLES
+=================
+
+1. My Workspace
+2. Projects
+3. Tasks & Approvals
+4. Timesheet
+5. Payroll
+6. Learning Hub
+7. Certifications
+8. Career Growth
+9. Internal Jobs
+10. Helpdesk
+11. AI Assistant
+12. Documents
+13. Finance Hub
+14. HR Services
+15. Benefits
+16. Collaboration Hub
+17. Knowledge Base
+18. Compliance Center
+19. Client Workspace
+20. Delivery Ops
+21. Org Chart
+22. Tax Center
+
+========================================================
+EACH TILE SHOULD INCLUDE
+========================
+
+* module title
+* operational subtitle
+* quick metadata
+* live counts
+* due states
+* alerts
+* open actions
+
+Examples:
+
+* “6 approvals pending”
+* “DDPD due Saturday”
+* “2 escalations”
+* “Sprint 12 active”
+* “4 courses in progress”
+
+========================================================
+RIGHT ENTERPRISE RAIL
+=====================
+
+Add a permanent right-side enterprise operational rail.
+
+This is CRITICAL.
+
+Include:
+
+1. Approvals Queue
+2. Meeting Timeline
+3. Activity Feed
+4. AI Daily Brief
+5. Compliance Tracker
+6. Operational Risks
+7. Announcements
+8. Delivery Alerts
+9. Escalations
+10. Team Updates
+
+This creates:
+enterprise ecosystem realism.
+
+========================================================
+INDIVIDUAL PAGE EXPERIENCE
+==========================
+
+EVERY PAGE must feel:
+operational and enterprise.
+
+========================================================
+MY PROFILE
+==========
+
+NOT resume style.
+
+Should feel:
+employee identity workspace.
+
+Include:
+
+* role
+* reporting manager
+* org mapping
+* project allocation
+* skills
+* certifications
+* operational status
+* location
+* workforce metadata
+
+========================================================
+LEARNING HUB
+============
+
+Should feel:
+Corporate Academy.
+
+NOT:
+course marketplace.
+
+Include:
+
+* pathways
+* certification goals
+* learning deadlines
+* sponsorship
+* mandatory training
+* AI recommendations
+
+========================================================
+PERFORMANCE
+===========
+
+Should feel:
+enterprise calibration system.
+
+NOT:
+simple rating dashboard.
+
+Include:
+
+* review cycles
+* calibration windows
+* promotion readiness
+* leadership alignment
+* growth metrics
+
+========================================================
+PAYROLL
+=======
+
+Should feel:
+enterprise workforce finance system.
+
+Include:
+
+* salary
+* variable pay
+* reimbursement workflows
+* tax docs
+* payroll compliance
+* banking
+
+========================================================
+HELPDESK
+========
+
+Should feel:
+ServiceNow-style enterprise support center.
+
+Include:
+
+* ticketing
+* SLA
+* escalations
+* departments
+* workflows
+
+========================================================
+AI EXPERIENCE
+=============
+
+Add enterprise AI layer.
+
+Examples:
+
+* AI daily brief
+* approvals summary
+* operational risks
+* meeting preparation
+* task prioritization
+* learning suggestions
+* workforce insights
+
+========================================================
+IMPORTANT UI RULES
+==================
+
+The platform must:
+
+* feel dense but clean
+* feel operational
+* feel interconnected
+* feel like a real MNC system
+
+DO NOT:
+
+* center everything
+* use oversized cards
+* use too much whitespace
+* create KPI dashboards
+* use startup UI patterns
+* use generic SaaS layouts
+
+========================================================
+MICRODETAILS
+============
+
+Add:
+
+* live indicators
+* operational badges
+* compliance ribbons
+* due-state chips
+* approval counters
+* escalation markers
+* programme health
+* workflow states
+* activity timestamps
+
+These small details create:
+REAL ENTERPRISE EXPERIENCE.
+
+========================================================
+FINAL TARGET
+============
+
+When someone opens Rudlyn Nexus,
+they should immediately feel:
+
+“This looks like a real global enterprise workforce operating system similar to Virtusa Empower.”
+
+The platform should feel:
+
+* operationally alive
+* enterprise-grade
+* globally scalable
+* mature
+* serious
+* integrated
+
+NOT:
+like a startup dashboard.
+
+Build the COMPLETE EXPERIENCE from scratch with:
+
+* full platform architecture
+* page structure
+* enterprise UI system
+* operational workflows
+* app center ecosystem
+* enterprise interaction model
+* mature MNC visual language.

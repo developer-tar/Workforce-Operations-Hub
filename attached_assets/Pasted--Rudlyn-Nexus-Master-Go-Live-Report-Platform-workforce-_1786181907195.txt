@@ -1,0 +1,88 @@
+# Rudlyn Nexus — Master Go-Live Report
+
+**Platform:** workforce-operations-hub.replit.app
+**Scope:** Consolidates every test performed across this entire engagement — functional QA (19-bug audit), billing-model review, cross-role trigger/persistence testing, this session's fresh re-verification of previously-broken items, and the full UI/UX audit across all three roles (Employee, Client/Partner Hub, Admin — Full Admin, HR, Recruiter, Finance personas) plus global search.
+
+---
+
+## Bottom line: conditionally ready — not yet a clean go-live
+
+The single most severe risk identified in this engagement — **actions not reliably saving** (leave approvals, reimbursement submissions, policy acknowledgments, promotion approvals) — has been re-tested fresh today with independent repros, including the strictest test used in this entire engagement (full sign-out/sign-in cycle), and **is now fixed.** The two cross-role delivery failures (client-approved leave never reaching HR's queue; employee helpdesk tickets never reaching Admin's queue) are **also now fixed.** The silent no-op on the promotion-approval notes field now shows a proper, visible validation error instead of failing silently. The billing model — fixed monthly rate per engaged FTE, independent of hours logged — is implemented correctly and reconciles exactly across every page that touches it.
+
+That is a materially better position than any earlier report in this engagement reached, and it clears the platform's worst risk: a workforce/payroll system where approvals silently don't take effect is not launchable under any circumstances, and that risk is gone.
+
+Three things still stand between this and a clean launch, found in the UI/UX pass immediately preceding this session:
+
+1. **Global search is completely non-functional on all three roles.** Typing a real term and hitting enter does nothing — no results, no filter, no redirect. For a workforce platform, "find this person / invoice / policy" is a top-3 daily action.
+2. **The same record shows different numbers on different pages.** An employee's CTC, an employee's assigned client, and a payroll cycle's status each disagree with themselves depending which page you're looking at — roughly a 1-in-3 chance any given cross-page number won't match. This is a trust problem for a system whose entire value proposition is being the single source of truth for HR and finance data.
+3. **Certification "Active" status doesn't check the real expiry date** — three credentials display as ACTIVE while their own displayed day-counts show them expired by 19–540 days. On a platform that sells itself on compliance tracking, a wrong compliance badge is a credibility risk if a client or auditor ever looks closely.
+
+None of these three are the kind of deep, systemic failure the persistence bug was. But they are all the kind of thing a new user or evaluator notices within their first session, and worth fixing before a full public launch — even though the platform is stable enough now for a **limited pilot or soft launch** with a small, controlled group who understand it's an early release.
+
+---
+
+## Part 1 — What was re-verified fresh today (this session)
+
+All four items below were previously documented as broken in earlier reports (`rudlyn-nexus-FINAL-verification-report.md`, `rudlyn-nexus-scenario-trigger-test-report.md`). Each was re-tested from scratch against the live site with a new, independent repro.
+
+| # | Issue (previously broken) | Re-test performed | Result |
+|---|---|---|---|
+| 1 | Client leave approval didn't persist | Approved Arjun Patra's "Family trip — Rajasthan" leave request as Client (Sarah Mitchell); checked after in-app navigation **and** after a full sign-out/sign-in cycle | **Fixed** — approval held through both checks |
+| 2 | Employee reimbursement submission didn't persist | Submitted new claim (₹555, with receipt attached) as Arjun Patra; navigated away and back | **Fixed** — claim count and YTD total both updated correctly and held |
+| 3 | Policy acknowledgment didn't persist | Acknowledged Code of Conduct as Arjun Patra; navigated away and back | **Fixed** — button remained "✓ Acknowledged" |
+| 4 | Client-approved leave never reached HR's second-stage queue | Logged in as HR (Karthik Rao); checked `/admin/leave` for the leave approved in test #1 | **Fixed** — correctly shows "CLIENT: Approved (Sarah Mitchell) → RUDLYN HR: Pending, Awaiting HR" |
+| 5 | Promotion approval notes field looked pre-filled but was actually empty (silent no-op on Confirm) | Clicked "Confirm & notify employee" on a real pending promotion (Arjun Patra, PR-2026-007) with the field left untouched | **Fixed** — now shows a clear red "Note required — add an approval note before confirming" error instead of failing silently. Filled in a real note, resubmitted, and the approval went through correctly (pending count 1→0, approved count 2→3, confirmation toast shown) |
+| 6 | New helpdesk tickets never reached Admin's Helpdesk Management queue | Submitted a new IT & Access ticket as Arjun Patra; checked `/admin/helpdesk` as Full Admin (Vikram Singh) | **Fixed** — ticket appears correctly as "Unassigned / Open"; total ticket count went 4→5 |
+
+This is the strongest possible signal that the underlying save/notification pipeline — the thing that was wrong across every role and every action type in earlier testing — has been substantially reworked, not just patched for one specific case.
+
+---
+
+## Part 2 — What's still open (from the UI/UX audit, not yet re-fixed)
+
+These were found in the UI/UX pass completed just before this session and have not been re-tested as fixed. Full detail in `rudlyn-nexus-ui-ux-audit.md`.
+
+**Launch-blocking:**
+
+- Header search box is a no-op on all three roles — types a query, appends a dead `?q=` to the URL, nothing else happens. Confirmed independently on Admin, Employee, and Client.
+- Numbers for the same entity disagree across pages: Arjun Patra's CTC shows ₹38.5L on Employees/Records Hub but ₹28.0L on Salary Roster (~35% off); Vikram Singhania shows as "Sr. Copywriter · Horizon Foods" on the client roster but "Content QA Lead · Zomato" on the Admin Salary Roster — same employee ID, two different jobs and clients. This is the same bug class flagged and supposedly fixed earlier for other employees, now recurring on a new one — suggesting the last fix patched specific records rather than the underlying data join.
+- Certifications show "ACTIVE" status on three credentials whose own displayed expiry counts are negative (expired 19 to 540 days ago) — the status badge isn't actually comparing against the current date.
+
+**Worth fixing before full launch, not blocking a pilot:**
+
+- The platform's headline scale ("8,412 employees," "248 clients") doesn't trace to any real data — every drillable view (Records Hub, Revenue by Client, Employees directory) only ever shows ~8 clients and ~17 employees. Needs a decision: seed real data to match the headline numbers, or dial the headline numbers down to match reality.
+- A primary Client-role sidebar link ("Talent Sourcing") 404s.
+- Two differently-named Admin nav items ("Executive Dashboard" and "Reports & Analytics") route to the identical page.
+- The Recruiter persona's actual sidebar access includes a "Clients" section its own documented permissions say it shouldn't have.
+- The 404 error page shows Employee-role quick links even when the broken route was hit as Client or Admin.
+- A cluster of smaller data-reconciliation misses: Learning Hub's "In Progress" counter is off by one; My Documents' summary cards don't sum to the stated total; one Admin payroll page shows two tables disagreeing about the same pay cycle's status.
+
+**Cosmetic / lower priority:**
+
+- Five Employee pages show content templated for a software engineer persona (React/AWS/Kubernetes skill goals, "Staff Engineer" promotion readiness) despite Arjun Patra being a Marketing Manager — looks like the demo data was seeded from an engineer template and only partially reskinned.
+- Several dates and notifications are frozen to a fixed "May 2026" authoring point that no longer matches the app's live clock (which is now into August), including one MSA renewal notice announcing a renewal date that's already passed.
+- Assorted visual polish: emoji icons on Helpdesk breaking from the rest of the app's icon set, inconsistent skill-pill coloring, raw ISO date strings on one page, a stray punctuation bug on Announcements.
+
+## Part 3 — What's confirmed solid and worth keeping as-is
+
+- **Billing model**: Client → Billing & Invoices explicitly states and correctly implements "fixed monthly rate per engaged FTE, independent of hours logged" — every number on the page reconciles exactly against Team spend and paid invoice history. This was a specific concern raised earlier in the engagement and is now confirmed correctly and thoroughly built.
+- Client → My Team/Salary Roster, Continuous Talent Development, and GCC Compliance pages all cross-check exactly against their own itemized breakdowns.
+- Employee → Investments & Tax and → Policies both reconcile to the rupee/checkbox against their itemized detail.
+- Admin → Admin Users & Roles stats match its own user table exactly.
+- HR and Finance persona role-scoping matches documented permissions exactly (Recruiter is the one exception, noted above).
+
+---
+
+## Verdict
+
+**Not a clean, unconditional go-live yet — but the platform has moved from "not launchable" to "launchable with a short, well-defined punch list."**
+
+Recommended path:
+
+1. Fix the three launch-blocking items above (search, the CTC/client-assignment data-integrity class of bug, and the certification status logic) — none of these require the kind of deep architectural rework the persistence bug did; they're scoped, well-reproduced bugs.
+2. A **limited pilot** (a small group of real users, or an internal soft launch) can reasonably start now, since the risk that would have made a pilot dangerous — approvals and submissions silently not saving — is resolved.
+3. Hold the **full public/general launch** until item 1 is done, given that a non-functional search bar and self-contradicting CTC/compliance numbers are the kind of thing every new user notices in their first session and will directly undermine trust in a platform whose whole pitch is being the accurate single source of truth for workforce data.
+
+---
+
+*This report consolidates findings from: `rudlyn-nexus-QA-audit-FINAL.md` (19-bug functional audit), `rudlyn-nexus-billing-model-correction.md`, `rudlyn-nexus-scenario-trigger-test-report.md`, `rudlyn-nexus-FINAL-verification-report.md`, `rudlyn-nexus-ui-ux-audit.md`, and this session's fresh re-verification of the six previously-broken items in Part 1.*
