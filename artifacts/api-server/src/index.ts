@@ -1,4 +1,3 @@
-import { runMigrations } from "@workspace/db";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { seedDemoUsersIfEmpty } from "./seed";
@@ -18,10 +17,6 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 async function start(): Promise<void> {
-  // Apply pending schema migrations before serving any request — routes
-  // depend on columns the migrations introduce.
-  await runMigrations((msg) => logger.info(msg));
-
   app.listen(port, (err) => {
     if (err) {
       logger.error({ err }, "Error listening on port");
@@ -29,6 +24,7 @@ async function start(): Promise<void> {
     }
 
     logger.info({ port }, "Server listening");
+
     void seedDemoUsersIfEmpty({
       info: (msg) => logger.info(msg),
       error: (obj, msg) => logger.error(obj, msg),
@@ -37,6 +33,6 @@ async function start(): Promise<void> {
 }
 
 start().catch((err) => {
-  logger.error({ err }, "Startup failed (migrations)");
+  logger.error({ err }, "Startup failed");
   process.exit(1);
 });
